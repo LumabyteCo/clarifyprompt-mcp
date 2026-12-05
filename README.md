@@ -11,6 +11,8 @@ A **context-aware MCP prompt compiler** that transforms vague prompts into platf
 
 Send a raw prompt. ClarifyPrompt gathers the right context, resolves what you're actually trying to do, and returns a version specifically optimized for Midjourney, GPT Image 2, Veo, Runway, Kling, Seedance, Higgsfield, ElevenLabs, Suno, Claude, ChatGPT, Cursor, or any of the 61 supported platforms — with the right syntax, parameters, structure, and grounding.
 
+> **New in 1.17.0:** **security release for the HTTP transports — upgrade now if you serve over `streamable-http` or `a2a`.** Those servers had no login and no check on where requests came from, so a web page you visited (or, on `0.0.0.0`, anyone on your network) could call every tool. They now reject requests addressed to unknown host names, support a bearer token (`CLARIFYPROMPT_HTTP_TOKEN`, required off-loopback), only read files under `CLARIFYPROMPT_ALLOWED_ROOTS`, and only fetch pack URLs from public addresses. stdio, the default, was not affected. See [Serving over HTTP](#serving-over-http-streamable-http--a2a) and [CHANGELOG.md](./CHANGELOG.md).
+>
 > **New in 1.16.0:** **the platform-currency release.** Every built-in pack fact-verified against current vendor docs (2026-10-05) — Midjourney V8.x, Runway Gen-4.5, Veo 3.1, Kling 3.0/Omni, Pika 2.2, Suno v6, ElevenLabs v3, gpt-4o-mini-tts, GPT Image 2 — each entry now carries a `verifiedAt` date. **Sora retired everywhere** (OpenAI shut the Videos API 2026-09-24, no replacement); new platforms: Seedance, ElevenLabs Music v2.5, Lyria 3.5. Plus the **dialect-currency benchmark**: 12 of the newest Ollama Cloud models asked to write platform prompts unprompted — 12/13 emit stale Midjourney flags, 12/12 write fluent prompts for dead Sora, zero hedge. Grounded mode re-runs the same asks with the pack facts injected and the scores flip. See [the benchmark](./evals/dialect-benchmark/RESULTS.md) and [CHANGELOG.md](./CHANGELOG.md).
 >
 > **New in 1.15.0:** **Nano Banana** (Google Gemini 2.5 Flash Image) is now a **built-in image platform** — `optimize_prompt(platform: "nano-banana")` compiles image prompts in its native style (natural-language scene direction, photographic terms, edit-preserving-identity phrasing, in-image text). Plus **latest-model compatibility across every provider**: `claude-sonnet-5`, `gpt-5`/o-series, and Gemini reject `temperature` and/or `max_tokens`; the client now sends the right parameters (proactively for known reasoning ids, and learns the rest from a `400`). Verified live against Anthropic, OpenAI, Gemini, and Ollama Cloud. See [CHANGELOG.md](./CHANGELOG.md).
@@ -108,6 +110,19 @@ Nothing in that one-line prompt mentioned the `CLARIFYPROMPT_HTTP_*` naming conv
 **3 — It can run the whole pipeline.** clarify → ground/optimize → critique → revise, in one `compose_prompt` call — see **Previously in 1.4.0 — the composable pipeline** below.
 
 > <a name="provenance"></a>**Provenance.** Image outputs captured via `glm-5.2:cloud`, the grounded code output via `qwen3-coder:480b-cloud` — both [Ollama](https://ollama.com) cloud models served over Ollama's OpenAI-compatible endpoint (`LLM_API_URL=http://localhost:11434/v1`), run through `optimize_prompt` against this repo on 2026-06-22 (the Nano Banana capture added 2026-07-03, same `glm-5.2:cloud` model). ClarifyPrompt is model-agnostic (any OpenAI-compatible API, local or hosted); outputs are model-dependent — yours will differ in wording, not in structure.
+
+## What's new in 1.17.0
+
+**A security release for the HTTP transports.** If you run ClarifyPrompt with `CLARIFYPROMPT_TRANSPORT=streamable-http` or `a2a`, upgrade. Before 1.17.0 those servers had no login and did not check the `Host` or `Origin` headers. A web page you visited could use DNS rebinding to reach a server on `127.0.0.1`, and with `CLARIFYPROMPT_HTTP_HOST=0.0.0.0` anyone on your network could reach it directly. Either way they could call every tool: read local files, make the server fetch internal URLs, wipe memory, and spend your LLM key. **stdio, the default, was not affected.**
+
+What changes:
+
+- **Unknown host names and foreign browser origins are refused**, always. Add extra names (a reverse proxy, a LAN name) with `CLARIFYPROMPT_ALLOWED_HOSTS`.
+- **Bearer token.** Set `CLARIFYPROMPT_HTTP_TOKEN` (32+ characters, e.g. `openssl rand -hex 32`) and clients must send `Authorization: Bearer <token>`. **The server now refuses to start on a non-loopback address without one** — Docker and `0.0.0.0` setups need to set it.
+- **Folder limits.** Over HTTP, file paths and `cwd` values that callers pass to tools must sit under `CLARIFYPROMPT_ALLOWED_ROOTS`. The bundled packs and your instructions folder always work.
+- **Pack URLs only reach public addresses**, checked on every redirect.
+
+If you ran an HTTP server before this release, check `$CLARIFYPROMPT_HOME/config.json` for `instructionsFile` entries you didn't add. Setup details: [Serving over HTTP](#serving-over-http-streamable-http--a2a). Thanks to Dmitry Sergeev ([@SergeevDmitry](https://github.com/SergeevDmitry)) for the report, found with [mcp-scanner](https://github.com/devlab-group/mcp-scanner).
 
 ## What's new in 1.16.0
 
@@ -589,7 +604,7 @@ Four core operations as first-class MCP tools that compose. Use any tool standal
 
 > Carried over from 1.3: persistent memory + knowledge packs + reflective learning. The curator continues to score and fit grounding sources into the target model's remaining window. `explain_last_curation` still gives you a per-call breakdown of selected vs. rejected candidates with reasons.
 
-## What's in the box (cumulative through 1.16.0)
+## What's in the box (cumulative through 1.17.0)
 
 - **Context Engine** — auto-gathers workspace rules (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.clinerules`, `clarify.md`), detects frameworks and languages from `package.json` and sibling manifests, tracks an active file excerpt, and maintains a per-session ring buffer of recent optimizations **and their outcomes**.
 - **Unified `PromptAnalyzer`** — one LLM call produces `{ category, intent, recommendedMode, confidence }` together. 10 intents: `production-code`, `brand-voice`, `stakeholder-comm`, `data-extract`, `creative-media`, `technical-spec`, `analysis`, `quick-draft`, `exploration`, `unknown`. Intent beats surface keywords on ambiguity.
@@ -598,7 +613,7 @@ Four core operations as first-class MCP tools that compose. Use any tool standal
 - **Session retrieval (save_outcome)** — the caller reports `accepted | edited | rejected` per optimization; similar accepted outputs in the same session get injected as few-shot examples into future similar prompts. Backed by persistent memory (SQLite + sqlite-vec), so accepted outcomes survive restarts.
 - **Local JSONL tracing** — every optimization writes a structured trace line (now with `shape`, `groundingSources`, `error` fields) to `$CLARIFYPROMPT_HOME/traces/YYYY-MM-DD.jsonl`. **Nothing is uploaded.** Toggle via `CLARIFYPROMPT_TRACE=off`.
 - **Unified `$CLARIFYPROMPT_HOME`** — one env var for everything ClarifyPrompt writes. Legacy `CLARIFYPROMPT_CONFIG_DIR` / `CLARIFYPROMPT_DATA_DIR` still work (deprecation hint, silenceable).
-- **Three transports** — `stdio` (default), `streamable-http` (MCP over Node `http`, stateful sessions + `/health`), and `a2a` (an **Agent-to-Agent** peer: agent card, JSON-RPC `message/send` + SSE `message/stream`, task cancellation, `input-required` clarification). One `CLARIFYPROMPT_TRANSPORT` env var; stdio behavior is byte-identical to before.
+- **Three transports** — `stdio` (default), `streamable-http` (MCP over Node `http`, stateful sessions + `/health`), and `a2a` (an **Agent-to-Agent** peer: agent card, JSON-RPC `message/send` + SSE `message/stream`, task cancellation, `input-required` clarification). One `CLARIFYPROMPT_TRANSPORT` env var; stdio behavior is byte-identical to before. The HTTP transports check `Host`/`Origin`, support a bearer token, and limit tool file access to `CLARIFYPROMPT_ALLOWED_ROOTS` ([details](#serving-over-http-streamable-http--a2a)).
 - **61 platforms, 7 categories, `verifiedAt`-dated packs, custom platforms** — every built-in fact-verified against current vendor docs as of 2026-10-05, with new platforms (Seedance, ElevenLabs Music, Lyria) and Sora retired.
 - **Any LLM, any provider.** One code path works with **any OpenAI-compatible API** — Ollama (local + cloud), LM Studio, vLLM, OpenAI, Google Gemini, xAI Grok, Groq, Mistral, DeepSeek, Cohere, Perplexity, Together, Fireworks, OpenRouter — plus **Anthropic Claude** directly. Reasoning models (`o1/o3/o4`, `deepseek-reasoner`, `gpt-oss`, `*-thinking`) are auto-detected and given a larger token budget so they actually produce content. [See 15+ pre-configured provider examples below](#provider-examples).
 - **Apache-2.0, forever.** Open-source core, no relicensing.

@@ -4,7 +4,9 @@ All notable changes to **ClarifyPrompt MCP** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.17.0] — 2026-12-05
+
+Minor — **security release for the HTTP transports. Upgrade now if you run `CLARIFYPROMPT_TRANSPORT=streamable-http` or `a2a`.** stdio users are not affected by the main issue; the `list_traces` fix below applies to them too.
 
 ### Security — HTTP transports (`streamable-http`, `a2a`)
 

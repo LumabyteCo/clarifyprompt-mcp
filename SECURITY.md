@@ -6,7 +6,7 @@ We actively maintain the latest minor version line. Older minor versions receive
 
 | Version | Supported |
 |---------|-----------|
-| Latest minor (1.16.x at the time of writing) | ✅ actively maintained |
+| Latest minor (1.17.x at the time of writing) | ✅ actively maintained |
 | Older 1.x minors | 🟡 critical security fixes only |
 | < 1.0   | ❌ no support |
 
