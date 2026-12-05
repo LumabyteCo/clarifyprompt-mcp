@@ -405,6 +405,13 @@ server.registerTool(
         error: `Custom platform '${id}' already exists in '${category}'. Use update_platform.`,
       });
     }
+    if (instructions_file !== undefined) {
+      try {
+        await store.assertInstructionsFileAllowed(instructions_file);
+      } catch (err) {
+        return fail({ error: (err as Error).message });
+      }
+    }
 
     const now = new Date().toISOString();
     store.addCustomPlatform({
@@ -451,6 +458,13 @@ server.registerTool(
 
     if (!builtIn && !customEntry) {
       return fail({ error: `Platform '${id}' not found in '${category}'.` });
+    }
+    if (instructions_file !== undefined) {
+      try {
+        await store.assertInstructionsFileAllowed(instructions_file);
+      } catch (err) {
+        return fail({ error: (err as Error).message });
+      }
     }
 
     if (builtIn && !customEntry) {

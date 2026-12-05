@@ -10,7 +10,14 @@
 //
 // HTTP knobs (shared with streamable-http): CLARIFYPROMPT_HTTP_PORT (3000),
 // CLARIFYPROMPT_HTTP_HOST (127.0.0.1). CLARIFYPROMPT_A2A_BASE_URL overrides the
-// public base URL advertised in the agent card (useful behind a proxy).
+// public base URL advertised in the agent card (useful behind a proxy); its host
+// name is accepted by the Host/Origin check automatically.
+//
+// Security (shared with streamable-http, see src/security/httpGuard.ts): every
+// request but /health passes the Host/Origin allowlist; with
+// CLARIFYPROMPT_HTTP_TOKEN set, every request but /health and the agent card
+// (public discovery, which then advertises the bearer scheme) needs the token.
+// A non-loopback bind without a token refuses to start.
 //
 // Hardened (post-adversarial-review): the request URL is parsed defensively so a
 // malformed request line can't crash the process; request bodies are size-capped;
@@ -24,6 +31,8 @@ import { DefaultRequestHandler, JsonRpcTransportHandler } from "@a2a-js/sdk/serv
 import { buildAgentCard, A2A_ENDPOINT } from "./card.js";
 import { ClarifyPromptExecutor } from "./executor.js";
 import { BoundedTaskStore } from "./store.js";
+import { checkRequest, describeGuard, resolveHttpGuardConfig } from "../security/httpGuard.js";
+import { describePolicy } from "../security/policy.js";
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_HOST = "127.0.0.1";
@@ -62,8 +71,10 @@ export async function startA2A(version: string): Promise<void> {
   const port = parsePort(process.env.CLARIFYPROMPT_HTTP_PORT, DEFAULT_PORT);
   const host = process.env.CLARIFYPROMPT_HTTP_HOST || DEFAULT_HOST;
   const baseUrl = resolveBaseUrl(process.env.CLARIFYPROMPT_A2A_BASE_URL, host, port);
+  // Throws (refusing to start) on a non-loopback bind without a token.
+  const guard = resolveHttpGuardConfig(process.env, host, [new URL(baseUrl).host]);
 
-  const agentCard = buildAgentCard(baseUrl, version);
+  const agentCard = buildAgentCard(baseUrl, version, { bearerAuth: Boolean(guard.token) });
   const requestHandler = new DefaultRequestHandler(agentCard, new BoundedTaskStore(), new ClarifyPromptExecutor());
   const jsonRpc = new JsonRpcTransportHandler(requestHandler);
 
@@ -103,7 +114,19 @@ export async function startA2A(version: string): Promise<void> {
     if (req.method === "GET" && url.pathname === "/health") {
       return sendJson(res, 200, { status: "ok", transport: "a2a", agent: agentCard.name });
     }
-    if (req.method === "GET" && url.pathname === AGENT_CARD_PATH) {
+
+    // Host/Origin allowlist (DNS rebinding) on everything else; the bearer token
+    // on everything but the public agent card.
+    const isCard = req.method === "GET" && url.pathname === AGENT_CARD_PATH;
+    const rejection = checkRequest(req, guard, { requireToken: !isCard });
+    if (rejection) {
+      if (rejection.status === 403) process.stderr.write(`[clarifyprompt] rejected request: ${rejection.message}\n`);
+      res.writeHead(rejection.status, { "Content-Type": "application/json", ...rejection.headers });
+      res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: rejection.message }, id: null }));
+      return;
+    }
+
+    if (isCard) {
       return sendJson(res, 200, agentCard);
     }
     if (req.method === "POST" && url.pathname === A2A_ENDPOINT) {
@@ -195,6 +218,7 @@ export async function startA2A(version: string): Promise<void> {
   await new Promise<void>((resolve) => httpServer.listen(port, host, resolve));
   process.stderr.write(
     `[clarifyprompt] A2A agent '${agentCard.name}' listening on ${baseUrl}${A2A_ENDPOINT} ` +
-    `(card: ${baseUrl}${AGENT_CARD_PATH}, health: ${baseUrl}/health)\n`,
+    `(card: ${baseUrl}${AGENT_CARD_PATH}, health: ${baseUrl}/health)\n` +
+    `[clarifyprompt] ${describeGuard(guard)}; ${describePolicy()}\n`,
   );
 }

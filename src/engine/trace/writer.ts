@@ -46,7 +46,7 @@ export class TraceWriter {
       await this.ensureInit();
       const entries = await fs.readdir(this.tracesDir);
       return entries
-        .filter(n => n.endsWith('.jsonl'))
+        .filter(n => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(n))
         .map(n => n.replace(/\.jsonl$/, ''))
         .sort()
         .reverse();
@@ -56,6 +56,9 @@ export class TraceWriter {
   }
 
   async readDay(day: string, limit = 50): Promise<TraceEntry[]> {
+    // `day` can come from a tool call: keep it a plain date so it can't name a
+    // file outside the traces folder.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error(`day must be YYYY-MM-DD, got '${day}'.`);
     await this.ensureInit();
     const filePath = path.join(this.tracesDir, `${day}.jsonl`);
     try {

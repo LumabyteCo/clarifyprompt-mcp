@@ -30,9 +30,10 @@
     "test:wire": "node tests/mcp-wire.mjs",
     "test:resources": "node tests/mcp-resources.mjs",
     "test:http": "node tests/http-transport.mjs",
+    "test:security": "node tests/http-security.mjs",
     "test:a2a": "node tests/a2a-transport.mjs",
     "test:apps": "node tests/apps.mjs",
-    "test:all": "npm run test:integration && npm run test:day2 && npm run test:reasoning && npm run test:thinking && npm run test:elicit && npm run test:cancel && npm run test:wire && npm run test:resources && npm run test:http && npm run test:a2a && npm run test:apps",
+    "test:all": "npm run test:integration && npm run test:day2 && npm run test:reasoning && npm run test:thinking && npm run test:elicit && npm run test:cancel && npm run test:wire && npm run test:resources && npm run test:security && npm run test:http && npm run test:a2a && npm run test:apps",
     "eval": "node evals/run.mjs",
     "matrix": "node evals/matrix.mjs"
   },

@@ -7,9 +7,14 @@ import { analyzePrompt } from './promptAnalyzer.js';
 import { collectGitSignal } from './gitSignals.js';
 import { collectEnvironmentSignal } from './environmentSignals.js';
 import type { ContextBundle, ContextBundleInputs, AnalysisSignal } from './types.js';
+import { resolveAllowedPath } from '../../security/policy.js';
 
 export async function buildContextBundle(inputs: ContextBundleInputs): Promise<ContextBundle> {
-  const cwd = inputs.cwd || process.cwd();
+  // A caller-supplied cwd is checked against the HTTP-mode folder policy (no-op
+  // over stdio). With no cwd the server's own working directory is used.
+  const cwd = inputs.cwd
+    ? await resolveAllowedPath(inputs.cwd, { what: 'cwd' })
+    : process.cwd();
   const sessionId = inputs.sessionId || generateSessionId();
   const sessionStore = getSessionStore();
 

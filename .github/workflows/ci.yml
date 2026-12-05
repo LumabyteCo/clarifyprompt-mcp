@@ -85,6 +85,12 @@ jobs:
             if (line) console.log(line);
           "
 
+      - name: HTTP transport security tests (deterministic, no LLM)
+        # Host/Origin allowlist (DNS rebinding), bearer token, folder policy for
+        # tool-supplied paths, public-only pack URLs, and refusing to start on a
+        # non-loopback address without a token.
+        run: npm run test:security && npm run test:http
+
   # ---------------------------------------------------------------------------
   # Secret-scanning sweep. Catches accidental commits of real keys.
   # ---------------------------------------------------------------------------

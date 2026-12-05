@@ -624,12 +624,16 @@ docker run --rm -i \
   -v clarifyprompt-data:/data \
   ghcr.io/lumabyteco/clarifyprompt-mcp:latest
 
-# or serve over HTTP / A2A
-docker run --rm -p 3000:3000 \
+# or serve over HTTP / A2A — listening on 0.0.0.0 requires a token
+export CLARIFYPROMPT_HTTP_TOKEN=$(openssl rand -hex 32)
+docker run --rm -p 127.0.0.1:3000:3000 \
   -e CLARIFYPROMPT_TRANSPORT=a2a -e CLARIFYPROMPT_HTTP_HOST=0.0.0.0 \
+  -e CLARIFYPROMPT_HTTP_TOKEN \
   -e LLM_API_URL=http://host.docker.internal:11434/v1 -e LLM_MODEL=qwen2.5:7b \
   ghcr.io/lumabyteco/clarifyprompt-mcp:latest
 ```
+
+> Clients then send `Authorization: Bearer $CLARIFYPROMPT_HTTP_TOKEN`. See [Serving over HTTP](#serving-over-http-streamable-http--a2a) for the token, allowed host names, and which folders tools may read.
 
 > Mount a volume at `CLARIFYPROMPT_HOME` to persist memory, traces, and packs across runs. Pass `LLM_API_KEY` / `EMBED_API_KEY` as `-e` env vars (or `--env-file`) at run time — never bake them into an image.
 
@@ -748,6 +752,30 @@ The full integration walkthrough — including all 11 tools driven from
 chat, configuration options, and natural-language usage examples —
 is in the AI Butler docs:
 **[Integrate an MCP Server](https://docs.aibutler.dev/ecosystem/integrate-mcp/)**.
+
+## Serving over HTTP (streamable-http / A2A)
+
+stdio stays the default, and nothing below changes it. With `CLARIFYPROMPT_TRANSPORT=streamable-http` (MCP at `/mcp`) or `a2a` (agent card + `POST /a2a`), the server listens on `127.0.0.1:3000`. Over stdio, the caller is your own MCP host. Over HTTP, the caller is whoever can open a connection, so every request is checked:
+
+| Protection | What it does | Configure with |
+|---|---|---|
+| **Host / Origin check** (always on) | Only requests addressed to `localhost`, `127.0.0.1`, `[::1]`, or the bind address are served. A web page that points its own domain at 127.0.0.1 (DNS rebinding) is refused with 403, and so is a browser request from a foreign origin. | `CLARIFYPROMPT_ALLOWED_HOSTS`: extra names, comma-separated (a container service name, a proxy's public host). The host in `CLARIFYPROMPT_A2A_BASE_URL` is added automatically. |
+| **Bearer token** | Every request except `/health` and the A2A agent card needs `Authorization: Bearer <token>`. **Required whenever the server listens on anything other than loopback.** On `0.0.0.0` without a token, the server refuses to start. | `CLARIFYPROMPT_HTTP_TOKEN`: at least 32 characters (`openssl rand -hex 32`). The A2A agent card advertises the bearer scheme. |
+| **Folder limits** | Paths a caller passes to a tool must sit inside allowed folders: `load_knowledge_pack` files, `register_platform` / `update_platform` `instructions_file`, and the `cwd` scanned for `CLAUDE.md` / `AGENTS.md` / `.cursorrules`. Symlinks are followed before the check. Always allowed as well: the bundled `packs/` folder and `$CLARIFYPROMPT_HOME/instructions/`. With no folders set, other paths are refused. Calls without a `cwd` use the server's own working directory, as before. | `CLARIFYPROMPT_ALLOWED_ROOTS`: absolute folders, separated by `:` (`;` on Windows). |
+| **Pack URLs: public addresses only** | `load_knowledge_pack` URLs (and every redirect) must resolve to public addresses, so a caller can't use the server to reach `localhost`, your LAN, or cloud metadata. Packs are capped at 5 MB. | — |
+
+```bash
+# Local HTTP server for Claude Code, with a token and one project folder readable
+export CLARIFYPROMPT_HTTP_TOKEN=$(openssl rand -hex 32)
+CLARIFYPROMPT_TRANSPORT=streamable-http \
+CLARIFYPROMPT_ALLOWED_ROOTS="$HOME/code/my-app" \
+npx clarifyprompt-mcp
+
+claude mcp add --transport http clarifyprompt http://127.0.0.1:3000/mcp \
+  --header "Authorization: Bearer $CLARIFYPROMPT_HTTP_TOKEN"
+```
+
+On loopback without a token, the Host/Origin check still stops web pages, but any local process can call the tools. Set a token when other users or untrusted software share the machine. Behind a reverse proxy, add the proxy's public host name to `CLARIFYPROMPT_ALLOWED_HOSTS` and keep the token. Rejections are logged to stderr, and the startup banner lists the active settings.
 
 ## Configuration & the compose panel
 
@@ -1613,6 +1641,8 @@ Set environment variables in the Inspector's "Environment Variables" section bef
 | `npm run test:day2` | Day-2 memory + curator + reflection battery |
 | `npm run test:reasoning` | Reasoning-model coverage (chain-of-thought maxTokens bump) |
 | `npm run test:wire` | MCP-wire smoke test (server boots, tools list, initialize round-trips) |
+| `npm run test:security` | HTTP-transport security checks: Host/Origin allowlist, bearer token, folder limits, public-only pack URLs (no LLM) |
+| `npm run test:http` / `test:a2a` | HTTP and A2A transports end to end, including the security checks above |
 | `npm run test:all` | All four batteries in sequence |
 | `npm run eval` | Run the 20 deterministic eval fixtures + render `evals/report.html` |
 | `npm run eval -- --filter <name>` | Run only fixtures matching `<name>` (or a tag) |

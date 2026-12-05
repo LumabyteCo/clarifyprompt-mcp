@@ -6,9 +6,9 @@ We actively maintain the latest minor version line. Older minor versions receive
 
 | Version | Supported |
 |---------|-----------|
-| 1.3.x   | ✅ actively maintained |
-| 1.2.x   | 🟡 security fixes only (through 2026-10-24) |
-| < 1.2   | ❌ no support |
+| Latest minor (1.16.x at the time of writing) | ✅ actively maintained |
+| Older 1.x minors | 🟡 critical security fixes only |
+| < 1.0   | ❌ no support |
 
 ## Reporting a vulnerability
 
@@ -47,13 +47,14 @@ We follow **coordinated disclosure**: once a fix is available and released, we p
 Useful context when deciding if something is a vulnerability:
 
 ### What ClarifyPrompt trusts
-- **The local filesystem.** We read `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `package.json`, and file excerpts you pass in. You control what's on disk; we treat it as authoritative.
+- **The local filesystem (over stdio).** We read `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `package.json`, and file excerpts you pass in. You control what's on disk; we treat it as authoritative. Over the HTTP transports this trust is narrowed; see below.
 - **`$CLARIFYPROMPT_HOME`.** The memory DB, traces, and loaded packs are yours. We don't encrypt at rest — treat the directory like any other sensitive config directory (home-only perms).
 - **The LLM endpoint you configure via `LLM_API_URL`.** We send prompts, system messages, and (for reflection) fragments of past interactions. If you don't trust the endpoint, don't point ClarifyPrompt at it.
 - **The embedding endpoint via `EMBED_API_URL`.** Same contract.
 
 ### What ClarifyPrompt does NOT trust by default
-- **Inline knowledge packs from arbitrary URLs.** `load_knowledge_pack` will fetch from any HTTPS URL you give it; there's no signature verification in 1.3. Load packs only from sources you trust. Signed packs are on the 1.4+ roadmap.
+- **Inline knowledge packs from arbitrary URLs.** Over stdio, `load_knowledge_pack` fetches from any http(s) URL you give it; there's no signature verification. Load packs only from sources you trust. Over the HTTP transports, pack URLs are limited to public addresses (see below).
+- **Callers of the HTTP transports.** With `CLARIFYPROMPT_TRANSPORT=streamable-http` or `a2a`, the caller is whoever can open a connection, not the local user. Every request except `/health` (and the public A2A agent card) must be addressed to an allowed host name (`localhost`, `127.0.0.1`, `[::1]`, the bind address, or `CLARIFYPROMPT_ALLOWED_HOSTS`) and come from no foreign browser origin. This blocks DNS rebinding. When `CLARIFYPROMPT_HTTP_TOKEN` is set, requests also need `Authorization: Bearer <token>`. The server refuses to start on a non-loopback address without a token. Paths that callers pass to tools must resolve inside `CLARIFYPROMPT_ALLOWED_ROOTS` (plus the bundled packs and `$CLARIFYPROMPT_HOME/instructions/`), and pack URLs, redirects included, must resolve to public addresses.
 - **Outbound network calls beyond the configured endpoints.** We do *not* phone home, collect telemetry, or make callbacks to any LumabyteCo infrastructure. If you see unexpected network traffic from a ClarifyPrompt process, that's a vulnerability — report it.
 - **Untrusted optimized-prompt content.** ClarifyPrompt can be asked to optimize a prompt that contains adversarial instructions. We don't execute those instructions ourselves — but the downstream LLM you route the optimized prompt to might. Sandbox accordingly.
 
@@ -65,6 +66,7 @@ Useful context when deciding if something is a vulnerability:
 
 In scope:
 - Remote code execution via malicious prompt / tool-call
+- Reaching the HTTP transports' tools without a valid token, from a foreign host name or origin (e.g. DNS rebinding), or reading files outside the allowed folders through them
 - Data exfiltration from `$CLARIFYPROMPT_HOME` via prompt injection
 - Unintended outbound network calls
 - Dependency-chain vulnerabilities in ClarifyPrompt's direct deps (we triage and fix; transitive deps we forward upstream)

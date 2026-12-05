@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Category } from './categories.js';
 import { getPaths } from './paths.js';
+import { resolveAllowedPath } from '../../security/policy.js';
 
 export interface CustomPlatformEntry {
   id: string;
@@ -75,6 +76,24 @@ export class ConfigStore {
   async save(): Promise<void> {
     await fs.mkdir(this.configDir, { recursive: true });
     await fs.writeFile(this.configPath, JSON.stringify(this.config, null, 2), 'utf-8');
+  }
+
+  /**
+   * Check a tool-supplied `instructions_file` before it is saved. Over stdio any
+   * path is accepted (unchanged). In HTTP mode it must resolve inside the
+   * instructions folder or CLARIFYPROMPT_ALLOWED_ROOTS (relative paths are taken
+   * from the instructions folder, so `../` can't climb out). The file may not
+   * exist yet. Throws on refusal.
+   */
+  async assertInstructionsFileAllowed(instructionsFile: string): Promise<void> {
+    const filePath = path.isAbsolute(instructionsFile)
+      ? instructionsFile
+      : path.join(this.instructionsDir, instructionsFile);
+    await resolveAllowedPath(filePath, {
+      what: 'instructions_file',
+      extraRoots: [this.instructionsDir],
+      allowMissing: true,
+    });
   }
 
   async resolveInstructions(instructions?: string, instructionsFile?: string): Promise<string> {

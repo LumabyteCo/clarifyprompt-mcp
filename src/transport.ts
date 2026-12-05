@@ -7,8 +7,14 @@
 //
 // HTTP env knobs (only read in streamable-http mode):
 //   CLARIFYPROMPT_HTTP_PORT  (default 3000)
-//   CLARIFYPROMPT_HTTP_HOST  (default 127.0.0.1 — localhost-only; set 0.0.0.0 to expose)
+//   CLARIFYPROMPT_HTTP_HOST  (default 127.0.0.1 — localhost-only; any other address
+//                             requires CLARIFYPROMPT_HTTP_TOKEN)
 //   CLARIFYPROMPT_HTTP_PATH  (default /mcp)
+//
+// Security (both HTTP transports; see src/security/):
+//   CLARIFYPROMPT_HTTP_TOKEN     bearer token required on every request but /health
+//   CLARIFYPROMPT_ALLOWED_HOSTS  extra names accepted in Host/Origin (DNS-rebinding guard)
+//   CLARIFYPROMPT_ALLOWED_ROOTS  folders tool-supplied paths may point into
 //
 // Built on Node's built-in `http` — no new runtime dependencies. Each HTTP
 // session gets its OWN McpServer (via the createServer factory): sharing one
@@ -16,6 +22,8 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { checkRequest, describeGuard, resolveHttpGuardConfig } from "./security/httpGuard.js";
+import { activateHttpPolicy, describePolicy, parseAllowedRoots } from "./security/policy.js";
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_HOST = "127.0.0.1";
@@ -32,11 +40,13 @@ export async function startTransport(createServer: () => McpServer, version: str
   }
 
   if (mode === "streamable-http" || mode === "http") {
+    await activateHttpPolicy(parseAllowedRoots(process.env));
     await startStreamableHttp(createServer);
     return;
   }
 
   if (mode === "a2a") {
+    await activateHttpPolicy(parseAllowedRoots(process.env));
     const { startA2A } = await import("./a2a/server.js");
     await startA2A(version);
     return;
@@ -56,6 +66,8 @@ async function startStreamableHttp(createServer: () => McpServer): Promise<void>
   const port = Number(process.env.CLARIFYPROMPT_HTTP_PORT) || DEFAULT_PORT;
   const host = process.env.CLARIFYPROMPT_HTTP_HOST || DEFAULT_HOST;
   const mcpPath = process.env.CLARIFYPROMPT_HTTP_PATH || DEFAULT_PATH;
+  // Throws (refusing to start) on a non-loopback bind without a token.
+  const guard = resolveHttpGuardConfig(process.env, host);
 
   // One transport (and one McpServer, connected at session init) per session id.
   const transports = new Map<string, InstanceType<typeof StreamableHTTPServerTransport>>();
@@ -94,6 +106,15 @@ async function startStreamableHttp(createServer: () => McpServer): Promise<void>
     // Liveness probe — handy for containers / load balancers.
     if (req.method === "GET" && url.pathname === "/health") {
       return sendJson(res, 200, { status: "ok", transport: "streamable-http", sessions: transports.size });
+    }
+
+    // Host/Origin allowlist (DNS rebinding) + bearer token, before anything else.
+    const rejection = checkRequest(req, guard);
+    if (rejection) {
+      if (rejection.status === 403) process.stderr.write(`[clarifyprompt] rejected request: ${rejection.message}\n`);
+      res.writeHead(rejection.status, { "Content-Type": "application/json", ...rejection.headers });
+      res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: rejection.message }, id: null }));
+      return;
     }
 
     if (url.pathname !== mcpPath) {
@@ -156,6 +177,7 @@ async function startStreamableHttp(createServer: () => McpServer): Promise<void>
   // stderr, never stdout — stdout is reserved for the stdio transport's JSON-RPC.
   process.stderr.write(
     `[clarifyprompt] Streamable HTTP transport listening on http://${host}:${port}${mcpPath} ` +
-    `(health: http://${host}:${port}/health)\n`,
+    `(health: http://${host}:${port}/health)\n` +
+    `[clarifyprompt] ${describeGuard(guard)}; ${describePolicy()}\n`,
   );
 }
