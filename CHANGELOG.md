@@ -4,6 +4,29 @@ All notable changes to **ClarifyPrompt MCP** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.0] — 2026-12-05
+
+Minor — **security release for the HTTP transports. Upgrade now if you run `CLARIFYPROMPT_TRANSPORT=streamable-http` or `a2a`.** stdio users are not affected by the main issue; the `list_traces` fix below applies to them too.
+
+### Security — HTTP transports (`streamable-http`, `a2a`)
+
+The HTTP transports had no authentication and did not check the `Host` or `Origin` headers. A web page the user visited could use DNS rebinding to reach a server on `127.0.0.1:3000`. With `CLARIFYPROMPT_HTTP_HOST=0.0.0.0`, anyone on the network could reach it directly. Either way, the caller could use every tool: read local files through `load_knowledge_pack`, `instructions_file` and `inspect_context`'s `cwd`, make the server fetch internal URLs, change or wipe memory, and spend the configured LLM key. **stdio, the default, was not affected.**
+
+- **Host / Origin allowlist, always on.** Requests must be addressed to `localhost`, `127.0.0.1`, `[::1]`, the bind address, or a name in the new `CLARIFYPROMPT_ALLOWED_HOSTS`. Foreign browser origins are refused. For A2A, the host of `CLARIFYPROMPT_A2A_BASE_URL` is accepted automatically.
+- **Bearer token.** New `CLARIFYPROMPT_HTTP_TOKEN` (at least 32 characters). When set, every request except `/health` and the A2A agent card needs `Authorization: Bearer <token>`. The agent card advertises the bearer scheme.
+- **Breaking for exposed servers:** the server now **refuses to start on a non-loopback address without a token**. Docker and `0.0.0.0` setups must set `CLARIFYPROMPT_HTTP_TOKEN`.
+- **Folder limits over HTTP.** Paths that callers pass to tools must resolve, after following symlinks, inside the new `CLARIFYPROMPT_ALLOWED_ROOTS`. That covers knowledge-pack files, `register_platform` / `update_platform` `instructions_file` (relative paths can no longer climb out of the instructions folder with `../`), and the `cwd` of every context-gathering tool. The bundled `packs/` folder and `$CLARIFYPROMPT_HOME/instructions/` are always allowed. With no folders set, other paths are refused. Calls without a `cwd` still use the server's working directory.
+- **Pack URLs over HTTP: public addresses only.** Every hop, redirects included, is checked at DNS time against private, loopback, link-local (cloud metadata), CGNAT, and other reserved ranges. Redirects are capped at 5 and pack bodies at 5 MB.
+- `list_traces` `day` must now be `YYYY-MM-DD`. Before, a crafted value could point outside the traces folder. This applies over stdio too.
+
+If you ran an HTTP transport before this release, check `$CLARIFYPROMPT_HOME/config.json` for `instructionsFile` entries you did not add.
+
+Reported by Dmitry Sergeev ([@SergeevDmitry](https://github.com/SergeevDmitry)), found with [mcp-scanner](https://github.com/devlab-group/mcp-scanner). Thank you.
+
+### Added
+
+- `npm run test:security`: deterministic checks for the guard, folder limits and URL filter. `test:http` and `test:a2a` gain end-to-end checks (forged Host, foreign Origin, token, refused paths and URLs, refusing to start without a token). CI runs `test:security` and `test:http` on every build.
+
 ## [1.16.0] — 2026-10-05
 
 Minor — **the platform-currency release: every built-in pack fact-verified against current vendor docs, Sora retired, and a public dialect-currency benchmark proving why it matters.**

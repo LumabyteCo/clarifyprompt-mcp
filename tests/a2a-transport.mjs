@@ -14,6 +14,7 @@ const REPO_ROOT = _path.resolve(_path.dirname(fileURLToPath(import.meta.url)), '
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import * as net from 'node:net';
+import * as http from 'node:http';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import * as fs from 'node:fs/promises';
@@ -31,6 +32,21 @@ const sep = t => console.log(`\n${C.c('━━━ ' + t + ' ' + '━'.repeat(Math
 const ok = n => console.log(`  ${C.g('✔')} ${n}`);
 const skip = n => console.log(`  ${C.y('⊘')} ${n}`);
 const bad = (n, d) => { failures++; console.log(`  ${C.r('✖')} ${n}`); if (d) console.log(C.d(`      ${d}`)); };
+
+// Raw request with full control over Host / Origin / Authorization (fetch won't set Host).
+function rawRequest(port, { method = 'POST', path: p = '/a2a', headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: p, headers }, res => {
+      let text = '';
+      res.on('data', d => { text += d; });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
+    });
+    req.on('error', reject);
+    if (body !== undefined) req.write(typeof body === 'string' ? body : JSON.stringify(body));
+    req.end();
+  });
+}
+const TASKS_GET = { jsonrpc: '2.0', id: 9, method: 'tasks/get', params: { id: 'no-such-task' } };
 
 const server = spawn(process.execPath, [`${REPO_ROOT}/dist/index.js`], {
   env: {
@@ -112,6 +128,20 @@ try {
     // Prove the server is still alive after the malformed request.
     const alive = await fetch(`${BASE}/health`).then(r => r.ok).catch(() => false);
     alive ? ok('server still serving /health after the malformed request') : bad('server crashed on malformed request', 'health unreachable');
+  }
+
+  sep('AS: Host / Origin allowlist (DNS rebinding) — deterministic');
+  {
+    const card = await rawRequest(PORT, { method: 'GET', path: '/.well-known/agent-card.json', headers: { Host: `attacker.example:${PORT}` } });
+    card.status === 403 ? ok('agent card with foreign Host → 403') : bad('card foreign Host', `${card.status}`);
+    const rpc = await rawRequest(PORT, { headers: { 'Content-Type': 'application/json', Host: `attacker.example:${PORT}` }, body: TASKS_GET });
+    rpc.status === 403 ? ok('POST /a2a with foreign Host → 403') : bad('rpc foreign Host', `${rpc.status} ${rpc.text.slice(0, 120)}`);
+    const org = await rawRequest(PORT, { headers: { 'Content-Type': 'application/json', Host: `127.0.0.1:${PORT}`, Origin: 'https://attacker.example' }, body: TASKS_GET });
+    org.status === 403 ? ok('POST /a2a with foreign Origin → 403') : bad('rpc foreign Origin', `${org.status}`);
+    const fine = await rawRequest(PORT, { headers: { 'Content-Type': 'application/json', Host: `localhost:${PORT}` }, body: TASKS_GET });
+    (fine.status === 200 && JSON.parse(fine.text).error) ? ok('POST /a2a with Host localhost → served (JSON-RPC task-not-found)') : bad('rpc localhost', `${fine.status} ${fine.text.slice(0, 120)}`);
+    const plain = await fetch(`${BASE}/.well-known/agent-card.json`).then(r => r.json());
+    (!plain.securitySchemes && !plain.security) ? ok('no token configured → card advertises no auth') : bad('card auth without token', JSON.stringify(plain.securitySchemes));
   }
 
   sep('A4: message/send compiles a prompt → artifact (live, needs model)');
@@ -280,6 +310,59 @@ try {
   bad('a2a test crashed', `${err.message}\nserver stderr:\n${serverErr.slice(0, 300)}`);
 } finally {
   server.kill();
+}
+
+// ── Bearer token + startup refusal ───────────────────────────────────────────
+function spawnA2A(env) {
+  const proc = spawn(process.execPath, [`${REPO_ROOT}/dist/index.js`], {
+    env: { ...process.env, CLARIFYPROMPT_TRANSPORT: 'a2a', LLM_API_URL: 'http://localhost:11434/v1', LLM_MODEL: 'dummy', CLARIFYPROMPT_TRACE: 'off', CLARIFYPROMPT_DATA_DIR: DATA_DIR, ...env },
+  });
+  let err = '';
+  proc.stderr.on('data', d => { err += d; });
+  const exited = new Promise(resolve => proc.on('exit', code => resolve(code)));
+  const listening = new Promise((resolve, reject) => {
+    const deadline = setTimeout(() => reject(new Error(`a2a did not start in 10s. stderr:\n${err}`)), 10_000);
+    const iv = setInterval(() => { if (/A2A agent .* listening/.test(err)) { clearInterval(iv); clearTimeout(deadline); resolve(); } }, 100);
+    exited.then(() => { clearInterval(iv); clearTimeout(deadline); reject(new Error(`a2a exited. stderr:\n${err}`)); });
+  });
+  listening.catch(() => {});
+  return { proc, listening, exited, stderr: () => err };
+}
+
+const TOKEN = 'beef'.repeat(16);
+const TPORT = PORT + 1;
+const tsv = spawnA2A({
+  CLARIFYPROMPT_HTTP_PORT: String(TPORT), CLARIFYPROMPT_HTTP_HOST: '127.0.0.1', CLARIFYPROMPT_HTTP_TOKEN: TOKEN,
+  CLARIFYPROMPT_A2A_BASE_URL: `http://agent.example:${TPORT}`,
+});
+try {
+  await tsv.listening;
+  sep('AK: bearer token (CLARIFYPROMPT_HTTP_TOKEN)');
+  const health = await rawRequest(TPORT, { method: 'GET', path: '/health', headers: { Host: `127.0.0.1:${TPORT}` } });
+  health.status === 200 ? ok('/health needs no token') : bad('health', `${health.status}`);
+  const card = await rawRequest(TPORT, { method: 'GET', path: '/.well-known/agent-card.json', headers: { Host: `127.0.0.1:${TPORT}` } });
+  const c = card.status === 200 ? JSON.parse(card.text) : {};
+  (c.securitySchemes?.bearer?.scheme === 'bearer' && c.security?.[0]?.bearer) ? ok('agent card is public and advertises the bearer scheme') : bad('card auth', `${card.status} ${card.text.slice(0, 160)}`);
+  const none = await rawRequest(TPORT, { headers: { 'Content-Type': 'application/json', Host: `127.0.0.1:${TPORT}` }, body: TASKS_GET });
+  (none.status === 401 && /Bearer/.test(none.headers['www-authenticate'] ?? '')) ? ok('POST /a2a without token → 401') : bad('no token', `${none.status}`);
+  const right = await rawRequest(TPORT, { headers: { 'Content-Type': 'application/json', Host: `127.0.0.1:${TPORT}`, Authorization: `Bearer ${TOKEN}` }, body: TASKS_GET });
+  (right.status === 200 && JSON.parse(right.text).error) ? ok('POST /a2a with the token → served') : bad('right token', `${right.status} ${right.text.slice(0, 120)}`);
+  const viaBase = await rawRequest(TPORT, { headers: { 'Content-Type': 'application/json', Host: `agent.example:${TPORT}`, Authorization: `Bearer ${TOKEN}` }, body: TASKS_GET });
+  viaBase.status === 200 ? ok('host of CLARIFYPROMPT_A2A_BASE_URL is accepted automatically') : bad('base-url host', `${viaBase.status}`);
+} catch (err) {
+  bad('a2a token server', err.message.slice(0, 300));
+} finally {
+  tsv.proc.kill();
+}
+
+sep('AR: refuses 0.0.0.0 without a token');
+{
+  const sv = spawnA2A({ CLARIFYPROMPT_HTTP_PORT: String(PORT + 2), CLARIFYPROMPT_HTTP_HOST: '0.0.0.0' });
+  const code = await Promise.race([sv.exited, new Promise(r => setTimeout(() => r('timeout'), 10_000))]);
+  if (code === 'timeout') sv.proc.kill();
+  (code !== 0 && code !== 'timeout' && /CLARIFYPROMPT_HTTP_TOKEN/.test(sv.stderr()) && !/listening/.test(sv.stderr()))
+    ? ok('a2a on 0.0.0.0 without a token → exits with a clear error, never listens')
+    : bad('a2a 0.0.0.0 without token', `exit=${code} stderr=${sv.stderr().slice(0, 200)}`);
 }
 
 console.log('');

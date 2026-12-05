@@ -6,12 +6,12 @@
     "url": "https://github.com/LumabyteCo/clarifyprompt-mcp",
     "source": "github"
   },
-  "version": "1.16.0",
+  "version": "1.17.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "clarifyprompt-mcp",
-      "version": "1.16.0",
+      "version": "1.17.0",
       "transport": {
         "type": "stdio"
       },
@@ -38,7 +38,7 @@
           "name": "CLARIFYPROMPT_HTTP_PORT"
         },
         {
-          "description": "HTTP bind host when CLARIFYPROMPT_TRANSPORT=streamable-http or a2a (default 127.0.0.1 — localhost-only; set 0.0.0.0 to expose).",
+          "description": "HTTP bind host when CLARIFYPROMPT_TRANSPORT=streamable-http or a2a (default 127.0.0.1 — localhost-only; any non-loopback address requires CLARIFYPROMPT_HTTP_TOKEN).",
           "isRequired": false,
           "format": "string",
           "isSecret": false,
@@ -50,6 +50,27 @@
           "format": "string",
           "isSecret": false,
           "name": "CLARIFYPROMPT_HTTP_PATH"
+        },
+        {
+          "description": "HTTP transports: bearer token required on every request except /health and the A2A agent card (clients send 'Authorization: Bearer <token>'). Mandatory when the bind host is not loopback. At least 32 characters, e.g. openssl rand -hex 32.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true,
+          "name": "CLARIFYPROMPT_HTTP_TOKEN"
+        },
+        {
+          "description": "HTTP transports: extra host names accepted in the Host/Origin headers (DNS-rebinding guard), comma-separated. localhost, 127.0.0.1, [::1] and the bind address are always accepted.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "CLARIFYPROMPT_ALLOWED_HOSTS"
+        },
+        {
+          "description": "HTTP transports: absolute folders that tool-supplied paths (knowledge-pack files, instructions_file, cwd) may point into, separated by ':' (';' on Windows). Unset = such paths are refused over HTTP.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "CLARIFYPROMPT_ALLOWED_ROOTS"
         },
         {
           "description": "LLM API endpoint URL (OpenAI-compatible or Anthropic)",

@@ -13,9 +13,28 @@ export const A2A_PROTOCOL_VERSION = "0.3.0";
 /** Path segment for the A2A JSON-RPC endpoint (under the configured base path). */
 export const A2A_ENDPOINT = "/a2a";
 
-export function buildAgentCard(baseUrl: string, version: string): AgentCard {
+export function buildAgentCard(
+  baseUrl: string,
+  version: string,
+  opts: { bearerAuth?: boolean } = {},
+): AgentCard {
   const endpoint = `${baseUrl}${A2A_ENDPOINT}`;
+  // When the server requires CLARIFYPROMPT_HTTP_TOKEN, say so in the card so
+  // A2A clients know to send `Authorization: Bearer <token>`.
+  const auth: Pick<AgentCard, "securitySchemes" | "security"> = opts.bearerAuth
+    ? {
+        securitySchemes: {
+          bearer: {
+            type: "http",
+            scheme: "bearer",
+            description: "Shared token configured on the server (CLARIFYPROMPT_HTTP_TOKEN).",
+          },
+        },
+        security: [{ bearer: [] }],
+      }
+    : {};
   return {
+    ...auth,
     name: "ClarifyPrompt",
     description:
       "Context-aware prompt compiler. Give it a rough prompt (and optionally a target platform/category) and it returns a platform-optimized prompt via the clarify → optimize → critique pipeline, grounded in your workspace signals. Supports 60+ AI platforms.",

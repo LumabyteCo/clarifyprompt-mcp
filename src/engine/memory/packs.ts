@@ -17,7 +17,11 @@
 
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { getMemoryStore } from './store.js';
+import { httpPolicyActive, resolveAllowedPath } from '../../security/policy.js';
+import { fetchPublicText } from '../../security/safeFetch.js';
 import type { MemoryScope, Pack } from './types.js';
 
 export interface LoadPackOptions {
@@ -146,6 +150,14 @@ export function chunkPackBody(body: string, maxChars = 1500): { heading?: string
   return chunks.filter(c => c.content.trim().length > 0);
 }
 
+/** The packs/ folder shipped with the package (always readable in HTTP mode). */
+function bundledPacksDir(): string | undefined {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  // dist/engine/memory/packs.js → package root is three levels up (src/ is two).
+  return [path.resolve(here, '..', '..', '..', 'packs'), path.resolve(here, '..', '..', 'packs')]
+    .find(dir => existsSync(dir));
+}
+
 /** Fetch pack source from wherever. */
 async function fetchPackSource(source: string, sourceType: LoadPackOptions['sourceType']): Promise<{ raw: string; resolvedType: 'local' | 'url' | 'inline' | 'registry' }> {
   const explicit = sourceType && sourceType !== 'auto' ? sourceType : undefined;
@@ -154,12 +166,22 @@ async function fetchPackSource(source: string, sourceType: LoadPackOptions['sour
     return { raw: source, resolvedType: 'inline' };
   }
   if (explicit === 'url' || (!explicit && /^https?:\/\//i.test(source))) {
+    // HTTP mode: the URL comes from a network caller, so only public addresses
+    // (redirects included) — no reaching services on the server's network.
+    if (httpPolicyActive()) {
+      return { raw: await fetchPublicText(source), resolvedType: 'url' };
+    }
     const response = await fetch(source, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) throw new Error(`HTTP ${response.status} fetching pack from ${source}`);
     return { raw: await response.text(), resolvedType: 'url' };
   }
-  // Default to local path
-  const abs = path.isAbsolute(source) ? source : path.resolve(process.cwd(), source);
+  // Default to local path (HTTP mode: must stay inside the allowed folders).
+  const requested = path.isAbsolute(source) ? source : path.resolve(process.cwd(), source);
+  const packsDir = bundledPacksDir();
+  const abs = await resolveAllowedPath(requested, {
+    what: 'Knowledge pack path',
+    extraRoots: packsDir ? [packsDir] : [],
+  });
   const raw = await fs.readFile(abs, 'utf-8');
   return { raw, resolvedType: explicit === 'registry' ? 'registry' : 'local' };
 }
