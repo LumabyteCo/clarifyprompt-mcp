@@ -36,11 +36,12 @@ Maintainer availability is best-effort — this is Apache-2.0 open source, not a
 
 ## Disclosure
 
-We follow **coordinated disclosure**: once a fix is available and released, we publish a GitHub Security Advisory with:
-- The affected versions.
-- The fixed version.
-- A CVE where applicable.
+We follow **coordinated disclosure**: once a fix is available and released, we document it in [CHANGELOG.md](./CHANGELOG.md) with:
+- What was affected, and in which versions.
+- The fixed version, and anything you need to change when upgrading.
 - Credit to the reporter unless they request anonymity.
+
+For high-severity issues we may also publish a GitHub Security Advisory and request a CVE.
 
 ## Threat model (what ClarifyPrompt trusts and doesn't)
 
