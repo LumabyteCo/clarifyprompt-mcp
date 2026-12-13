@@ -5,7 +5,13 @@ unprompted (raw), then the same asks with the verified pack facts injected (grou
 The delta is the product thesis — models don't know current dialects; a maintained
 knowledge layer makes them execute.
 
-Published results: [`RESULTS.md`](./RESULTS.md). Raw audit: [`out/final.json`](./out/final.json).
+Published results: [`RESULTS.md`](./RESULTS.md) (2026-10) and [`RESULTS-2026-12.md`](./RESULTS-2026-12.md) (fresh roster). Raw audits live in [`out/`](./out/).
+
+Render a capture from its two audits (verifies totals before writing):
+
+```bash
+node evals/dialect-benchmark/render-capture.mjs --roster 2026-12
+```
 
 ## Rosters are versioned
 

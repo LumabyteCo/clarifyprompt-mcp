@@ -54,6 +54,8 @@ What that looks like in practice:
 
 **Total cost of both conditions: $0.71.** Harness + facts file + grading script: [`evals/dialect-benchmark/`](./evals/dialect-benchmark/) — reproduce with `node evals/dialect-benchmark/run.mjs`.
 
+**Reproduced on a fresh roster, 2026-12-13:** twelve current Ollama Cloud models, same flip — **36 stale → 0**, current **30 → 104**, $0.901 for both conditions. Roster, audits, and per-model tables: [`evals/dialect-benchmark/RESULTS-2026-12.md`](./evals/dialect-benchmark/RESULTS-2026-12.md).
+
 The honest read: models don't *know* current dialects — but with a maintained knowledge layer they execute perfectly. **The knowledge is the gap; the pack layer is the product.** And that's what `optimize_prompt` is: grounding, on every call, with packs we refresh against live docs and date with `verifiedAt`.
 
 ## How It Works

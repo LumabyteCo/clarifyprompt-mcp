@@ -319,7 +319,7 @@ async function main() {
     );
   }
   console.log('='.repeat(70));
-  console.log(`Total: ${results.length} calls · ${(summary.totalMs / 1000 / 60).toFixed(1)} min · $${spent.toFixed(3)}`);
+  console.log(`Total: ${results.length} calls · ${((Date.now() - t0) / 1000 / 60).toFixed(1)} min · $${spent.toFixed(3)}`);
   console.log(`Full audit: ${outPath} (roster ${roster.id})`);
 }
 
