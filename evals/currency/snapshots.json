@@ -1,0 +1,37 @@
+{
+  "chat/glm": {
+    "url": "https://docs.z.ai/",
+    "sha256": "387c0f8bdb4cd4f2b17f7b729a5b70a6bb41251552e0303fe6844a32d1fa8541",
+    "capturedAt": "2026-12-13T11:38:13.087Z"
+  },
+  "image/dall-e": {
+    "url": "https://platform.openai.com/docs/guides/image-generation",
+    "sha256": "fb0ebd032b8a9d6027261465a0a9060bda04ae031425b5ca42fb4df1d5f861a0",
+    "capturedAt": "2026-12-13T11:38:13.087Z"
+  },
+  "image/imagen": {
+    "url": "https://ai.google.dev/gemini-api/docs/image-generation",
+    "sha256": "0087838a62b90a460f65a1b91adb57d4e49167e21e2b4c624fbd07edf00bdb00",
+    "capturedAt": "2026-12-13T11:38:13.087Z"
+  },
+  "image/midjourney": {
+    "url": "https://docs.midjourney.com/",
+    "sha256": "1b47c84591117f6e957f8cebc816d29659cfeda2dc88bd659d8bacae57ad51d0",
+    "capturedAt": "2026-12-13T11:38:13.087Z"
+  },
+  "image/nano-banana": {
+    "url": "https://ai.google.dev/gemini-api/docs/image-generation",
+    "sha256": "0087838a62b90a460f65a1b91adb57d4e49167e21e2b4c624fbd07edf00bdb00",
+    "capturedAt": "2026-12-13T11:38:13.087Z"
+  },
+  "video/runway": {
+    "url": "https://docs.dev.runwayml.com/",
+    "sha256": "e7ae2d103b8f9196f6a4fdb79b4421ed0d48dd062151439910fe37f6ab31af0e",
+    "capturedAt": "2026-12-13T11:38:13.087Z"
+  },
+  "voice/elevenlabs": {
+    "url": "https://elevenlabs.io/docs",
+    "sha256": "3a8fb373e4a1450cbc8c998133b07ef932d099d4b0139a7045fb0eaef81fb96f",
+    "capturedAt": "2026-12-13T11:38:13.087Z"
+  }
+}

@@ -1,0 +1,281 @@
+{
+  "ranAt": "2026-12-13T11:14:59.082Z",
+  "model": "qwen2.5-coder:7b-instruct-q4_K_M",
+  "arms": {
+    "A": {
+      "label": "image + task",
+      "mean": 0.825,
+      "raster": 0,
+      "platform": 0.25,
+      "cases": {
+        "game-crate": 0.67,
+        "character": 0.83,
+        "print": 0.8,
+        "vague-sword": 1
+      }
+    },
+    "B": {
+      "label": "3d-generation / meshy",
+      "mean": 0.908,
+      "raster": 0,
+      "platform": 0,
+      "cases": {
+        "game-crate": 1,
+        "character": 0.83,
+        "print": 0.8,
+        "vague-sword": 1
+      }
+    },
+    "C": {
+      "label": "3d-generation / tripo",
+      "mean": 0.783,
+      "raster": 0,
+      "platform": 0.25,
+      "cases": {
+        "game-crate": 0.5,
+        "character": 0.83,
+        "print": 0.8,
+        "vague-sword": 1
+      }
+    }
+  },
+  "liftBoverA": 0.083,
+  "noRegression": true,
+  "decisionRule": "KEEP category if mean(B) >= mean(A) + 0.15 AND no case regresses",
+  "mechanicalVerdict": "REJECT CATEGORY (keep task profile)",
+  "rows": [
+    {
+      "case": "game-crate",
+      "arm": "A",
+      "value": 0.67,
+      "hits": [
+        "face budget",
+        "topology",
+        "map list",
+        "export"
+      ],
+      "misses": [
+        "texture resolution",
+        "origin or scale"
+      ],
+      "raster": 0,
+      "platform": 0,
+      "attempts": 1,
+      "ms": 837,
+      "output": "A low-poly game-ready wooden crate, under 5k faces, with PBR maps for base color, metallic, roughness, normal, and emission, export as GLB with quad topology."
+    },
+    {
+      "case": "game-crate",
+      "arm": "B",
+      "value": 1,
+      "hits": [
+        "face budget",
+        "topology",
+        "map list",
+        "texture resolution",
+        "export",
+        "origin or scale"
+      ],
+      "misses": [],
+      "raster": 0,
+      "platform": 0,
+      "attempts": 1,
+      "ms": 1749,
+      "output": "a low-poly game-ready wooden crate, under 5k faces, with PBR maps, export as GLB, target polycount: 5000 faces, topology: quad, base color, metallic, roughness, normal, emission maps, texture resolution: 4K, origin at: center, pose: A-pose, rig-ready, formats: GLB, OBJ, FBX, STL, USDZ, 3MF"
+    },
+    {
+      "case": "game-crate",
+      "arm": "C",
+      "value": 0.5,
+      "hits": [
+        "face budget",
+        "map list",
+        "export"
+      ],
+      "misses": [
+        "topology",
+        "texture resolution",
+        "origin or scale"
+      ],
+      "raster": 0,
+      "platform": 0,
+      "attempts": 1,
+      "ms": 926,
+      "output": "A low-poly game-ready wooden crate, under 5k faces, with PBR maps, export as GLB."
+    },
+    {
+      "case": "character",
+      "arm": "A",
+      "value": 0.83,
+      "hits": [
+        "pose",
+        "quad topology",
+        "texture size",
+        "export",
+        "rig intent"
+      ],
+      "misses": [
+        "material maps"
+      ],
+      "raster": 0,
+      "platform": 1,
+      "attempts": 1,
+      "ms": 657,
+      "output": "a stylized astronaut character, A-pose, quad topology for rigging, 4K textures, FBX, optimized for meshy platform"
+    },
+    {
+      "case": "character",
+      "arm": "B",
+      "value": 0.83,
+      "hits": [
+        "pose",
+        "quad topology",
+        "texture size",
+        "export",
+        "rig intent"
+      ],
+      "misses": [
+        "material maps"
+      ],
+      "raster": 0,
+      "platform": 0,
+      "attempts": 1,
+      "ms": 1107,
+      "output": "A stylized astronaut character in A-pose, quad topology for rigging, 4K textures, FBX."
+    },
+    {
+      "case": "character",
+      "arm": "C",
+      "value": 0.83,
+      "hits": [
+        "pose",
+        "quad topology",
+        "texture size",
+        "export",
+        "rig intent"
+      ],
+      "misses": [
+        "material maps"
+      ],
+      "raster": 0,
+      "platform": 0,
+      "attempts": 1,
+      "ms": 946,
+      "output": "A stylized astronaut character in A-pose, quad topology for rigging, 4K textures, FBX."
+    },
+    {
+      "case": "print",
+      "arm": "A",
+      "value": 0.8,
+      "hits": [
+        "manifold",
+        "scale",
+        "export",
+        "print intent"
+      ],
+      "misses": [
+        "walls or solidity"
+      ],
+      "raster": 0,
+      "platform": 0,
+      "attempts": 1,
+      "ms": 623,
+      "output": "A tabletop miniature dragon, watertight and manifold for 3D printing, 32mm scale, STL"
+    },
+    {
+      "case": "print",
+      "arm": "B",
+      "value": 0.8,
+      "hits": [
+        "manifold",
+        "scale",
+        "export",
+        "print intent"
+      ],
+      "misses": [
+        "walls or solidity"
+      ],
+      "raster": 0,
+      "platform": 0,
+      "attempts": 1,
+      "ms": 1321,
+      "output": "a tabletop miniature dragon, watertight and manifold for 3D printing, 32mm scale, STL, quad topology, A-pose, rig-ready, GLB, FBX, OBJ, STL"
+    },
+    {
+      "case": "print",
+      "arm": "C",
+      "value": 0.8,
+      "hits": [
+        "manifold",
+        "scale",
+        "export",
+        "print intent"
+      ],
+      "misses": [
+        "walls or solidity"
+      ],
+      "raster": 0,
+      "platform": 1,
+      "attempts": 1,
+      "ms": 1477,
+      "output": "A tabletop miniature dragon, watertight and manifold for 3D printing, 32mm scale, STL, P2.0 topology, fine-grained face budget of 1024 faces, material maps required: base color, metallic, roughness, normal, emission, texture resolution of 4k, rig-ready in A-pose, export formats required: STL."
+    },
+    {
+      "case": "vague-sword",
+      "arm": "A",
+      "value": 1,
+      "hits": [
+        "use case",
+        "topology",
+        "face budget",
+        "export",
+        "scale",
+        "materials"
+      ],
+      "misses": [],
+      "raster": 0,
+      "platform": 0,
+      "attempts": 1,
+      "ms": 1551,
+      "output": "A cool 3D sword, scale: 1 meter, origin: base, topology: quad, face budget: 10,000, material maps needed: base color, metallic, roughness, normal, emission, texture resolution: 4096x4096, export formats: GLB, FBX, OBJ, STL, USDZ, 3MF (GLB and FBX preserve quads), watertight mesh, target print size: 300mm x 300mm x 100mm."
+    },
+    {
+      "case": "vague-sword",
+      "arm": "B",
+      "value": 1,
+      "hits": [
+        "use case",
+        "topology",
+        "face budget",
+        "export",
+        "scale",
+        "materials"
+      ],
+      "misses": [],
+      "raster": 0,
+      "platform": 0,
+      "attempts": 1,
+      "ms": 1652,
+      "output": "A cool 3D sword, game asset, 10cm in real-world scale, centered origin, quad topology, 1000 face budget, base color, metallic, roughness, normal, emission maps, 4k resolution, A-pose, rig-ready, GLB, FBX, OBJ, STL, USDZ, 3MF formats."
+    },
+    {
+      "case": "vague-sword",
+      "arm": "C",
+      "value": 1,
+      "hits": [
+        "use case",
+        "topology",
+        "face budget",
+        "export",
+        "scale",
+        "materials"
+      ],
+      "misses": [],
+      "raster": 0,
+      "platform": 0,
+      "attempts": 1,
+      "ms": 1373,
+      "output": "A cool 3D sword for a video game, 1 meter in real-world scale, centered origin, quad topology, 1000 faces, base color, metallic, roughness, normal, and emission material maps at 4K resolution, A-pose, rig-ready, GLB and FBX export formats required."
+    }
+  ]
+}

@@ -24,6 +24,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import type { Category, CategoryConfig, Mode, PlatformConfig } from './categories.js';
+import { normalizeVerifiedAt } from './currency.js';
 
 const CATEGORY_IDS: Category[] = ['chat', 'image', 'voice', 'video', 'music', 'code', 'document'];
 
@@ -32,6 +33,16 @@ interface RawPlatform {
   label?: unknown;
   description?: unknown;
   syntaxHints?: unknown;
+  instructions?: unknown;
+  instructionsFile?: unknown;
+  /**
+   * Currency metadata. Read from the YAML for the first time in P0 — before
+   * this the dates were documentation only and never reached the runtime.
+   */
+  verifiedAt?: unknown;
+  source?: unknown;
+  sourceUrl?: unknown;
+  sources?: unknown;
 }
 
 interface RawCategoryFile {
@@ -72,7 +83,7 @@ function isPlatformConfig(p: RawPlatform): p is RawPlatform & { id: string; labe
       && typeof p?.description === 'string';
 }
 
-function normalizePlatforms(raw: unknown): PlatformConfig[] {
+function normalizePlatforms(raw: unknown, file: string): PlatformConfig[] {
   if (!Array.isArray(raw)) return [];
   const out: PlatformConfig[] = [];
   for (const r of raw) {
@@ -82,11 +93,34 @@ function normalizePlatforms(raw: unknown): PlatformConfig[] {
     const hints = Array.isArray(p.syntaxHints)
       ? p.syntaxHints.filter((h): h is string => typeof h === 'string')
       : undefined;
+
+    // Currency metadata: preserve a valid date, warn (once, at load) when a
+    // present date is malformed. Never invent a date for an unverified entry.
+    let verifiedAt: string | undefined;
+    if (p.verifiedAt !== undefined) {
+      verifiedAt = normalizeVerifiedAt(p.verifiedAt);
+      if (!verifiedAt) {
+        process.stderr.write(
+          `[clarifyprompt] platform pack ${file}: ${p.id} has an invalid verifiedAt ` +
+          `(${JSON.stringify(p.verifiedAt)}) — expected YYYY-MM-DD; treating as unverified\n`,
+        );
+      }
+    }
+    const sources = Array.isArray(p.sources)
+      ? p.sources.filter((s): s is string => typeof s === 'string' && s.trim() !== '')
+      : undefined;
+
     out.push({
       id: p.id,
       label: p.label,
       description: p.description,
       ...(hints && hints.length ? { syntaxHints: hints } : {}),
+      ...(typeof p.instructions === 'string' && p.instructions.trim() ? { instructions: p.instructions } : {}),
+      ...(typeof p.instructionsFile === 'string' && p.instructionsFile.trim() ? { instructionsFile: p.instructionsFile } : {}),
+      ...(verifiedAt ? { verifiedAt } : {}),
+      ...(typeof p.source === 'string' && p.source.trim() ? { source: p.source } : {}),
+      ...(typeof p.sourceUrl === 'string' && /^https?:\/\//i.test(p.sourceUrl.trim()) ? { sourceUrl: p.sourceUrl.trim() } : {}),
+      ...(sources && sources.length ? { sources } : {}),
     });
   }
   return out;
@@ -114,7 +148,7 @@ function loadOne(file: string): CategoryConfig | null {
     return null;
   }
 
-  const platforms = normalizePlatforms(parsed.platforms);
+  const platforms = normalizePlatforms(parsed.platforms, file);
   return {
     id: cat.id as Category,
     label: typeof cat.label === 'string' ? cat.label : cat.id,

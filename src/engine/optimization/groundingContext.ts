@@ -141,9 +141,12 @@ export function buildGroundingContext(inputs: GroundingInputs): GroundingOutput 
 
   if (inputs.platformInstructions) {
     sections.push({
-      label: 'Custom Platform Instructions',
+      label: 'Platform Guidance (from the platform pack)',
       body: inputs.platformInstructions.slice(0, 2000),
-      source: 'platform-custom',
+      // Was `platform-custom` before P0-7, when only user-registered platforms
+      // carried instructions. Built-in pack guidance now flows through here too,
+      // so the id reflects what it is. Kept stable from here on.
+      source: 'platform-guidance',
     });
   }
 

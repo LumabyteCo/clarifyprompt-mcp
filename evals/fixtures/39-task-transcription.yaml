@@ -1,0 +1,14 @@
+name: task-transcription
+description: 'Phase 1: transcription profile. The compiled prompt must demand faithful wording, speaker labels, timestamp format, a disfluency policy, and [inaudible] markers instead of invented words.'
+tags: [task, document, transcription, regression]
+input:
+  prompt: 'transcribe this customer call and tell me what they were unhappy about'
+  category: document
+  task: transcription
+  mode: structured
+  skip_intent_resolution: true
+expected:
+  category: document
+  task: transcription
+  system_prompt_must_contain: ['Task Profile: TRANSCRIPTION', 'inaudible']
+  no_error: true

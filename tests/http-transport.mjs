@@ -149,7 +149,7 @@ try {
     const r = await fetch(MCP, { method: 'POST', headers: sh, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) });
     const msg = parseRpc(await r.text());
     const tools = msg.result?.tools ?? [];
-    tools.length === 23 ? ok(`tools/list returned all 23 tools over HTTP`) : bad('tools/list', `got ${tools.length} tools: ${tools.map(t => t.name).slice(0, 5).join(',')}…`);
+    tools.length === 24 ? ok(`tools/list returned all 24 tools over HTTP`) : bad('tools/list', `got ${tools.length} tools: ${tools.map(t => t.name).slice(0, 5).join(',')}…`);
     tools.find(t => t.name === 'compose_prompt') ? ok('compose_prompt present (full surface served over HTTP)') : bad('surface', 'compose_prompt missing');
   }
 

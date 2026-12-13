@@ -1,0 +1,14 @@
+name: task-ocr-extraction
+description: 'Phase 1: OCR/document extraction profile. The compiled prompt must instruct exact transcription, layout preservation, and explicit uncertainty — never silent reconstruction. Profile renders into the system prompt on every shape (post-shaping append).'
+tags: [task, document, ocr, regression]
+input:
+  prompt: 'pull the vendor, invoice number, line items, and total out of this scanned invoice'
+  category: document
+  task: ocr-extraction
+  mode: structured
+  skip_intent_resolution: true
+expected:
+  category: document
+  task: ocr-extraction
+  system_prompt_must_contain: ['Task Profile: OCR / DOCUMENT EXTRACTION', 'Never reconstruct']
+  no_error: true

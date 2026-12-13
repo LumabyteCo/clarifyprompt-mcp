@@ -17,6 +17,7 @@
 
 import { getOptimizationEngine } from '../optimization/engine.js';
 import type { OptimizationResult, UserProvidedSource } from '../optimization/types.js';
+import type { TaskProfileId } from '../optimization/tasks.js';
 import type { Category, Mode } from '../config/categories.js';
 
 export interface GroundInputs {
@@ -26,6 +27,8 @@ export interface GroundInputs {
   platform?: string;
   mode?: Mode;
   modeExplicit?: boolean;
+  /** Explicit task profile (Phase 1) — forwarded to the optimize call. */
+  task?: TaskProfileId;
   cwd?: string;
   filePath?: string;
   fileLanguage?: string;
@@ -88,6 +91,7 @@ export async function groundPrompt(inputs: GroundInputs): Promise<GroundResult> 
     platform: inputs.platform,
     mode: inputs.mode,
     modeExplicit: inputs.modeExplicit ?? (inputs.mode !== undefined),
+    task: inputs.task,
     cwd: inputs.cwd,
     filePath: inputs.filePath,
     fileLanguage: inputs.fileLanguage,

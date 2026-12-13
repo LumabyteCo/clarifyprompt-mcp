@@ -15,6 +15,7 @@ import {
   approxTokens,
   type CurationResult,
 } from '../curator.js';
+import { renderTaskSection } from '../tasks.js';
 
 // One-line stand-ins for getModeInstructions() under compact shaping — small
 // models still get the mode's core rule after the long block is trimmed away.
@@ -35,6 +36,26 @@ export abstract class BaseStrategy implements OptimizationStrategy {
   protected llmClient = getLLMClient();
 
   abstract buildSystemPrompt(context: OptimizationContext, platformInstructions?: string): string;
+
+  /**
+   * Category-level fallback guidance, used only when the platform pack carries
+   * no `instructions` for the target (custom platforms without instructions,
+   * or an unknown id).
+   */
+  protected abstract getGeneralGuidance(): string;
+
+  /**
+   * Platform guidance comes from the pack now — `instructions` in
+   * `packs/platforms/*.yaml` — not from strategy code. P0-7 moved every vendor
+   * block here so a version fact has exactly one home; the strategies keep only
+   * category-level principles. The fallback below is category prose, not a
+   * vendor fact, so it cannot drift.
+   */
+  protected composePlatformSection(platformInstructions?: string): string {
+    const pack = platformInstructions?.trim();
+    if (pack) return `\nPlatform-Specific Guidance (from the platform pack):\n${pack}`;
+    return this.getGeneralGuidance();
+  }
 
   protected getModeInstructions(mode: Mode): string {
     const modeInstructions: Record<Mode, string> = {
@@ -192,10 +213,14 @@ Important Rules:
     const intent = context.bundle?.analysis?.intent;
     const shape = getPromptShape(context.bundle, intent);
     const shaped = this.applyShape(raw, shape, context.mode);
+    // Task profile (Phase 1) is explicit user intent: append AFTER shaping so a
+    // compact budget can never silently drop it. Intent overlay goes last.
+    const taskSection = renderTaskSection(context.task);
+    const withTask = taskSection ? shaped + taskSection : shaped;
     const overlay = this.getIntentOverlay(intent);
     // Intent overlay lands AFTER shape-based trimming so small-model
     // compact-budget calls still carry the intent-specific directive.
-    return overlay ? shaped + '\n' + overlay : shaped;
+    return overlay ? withTask + '\n' + overlay : withTask;
   }
 
   async optimize(
@@ -213,8 +238,12 @@ Important Rules:
     // never be trimmed, regardless of shape budget.
     const rawSystem = this.buildSystemPrompt(context, platformInstructions);
     const shaped = this.applyShape(rawSystem, shape, context.mode);
+    // Task profile survives compact shaping for the same reason the intent
+    // overlay does: it is the caller's explicit request, not boilerplate.
+    const taskSection = renderTaskSection(context.task);
+    const withTask = taskSection ? shaped + taskSection : shaped;
     const overlay = this.getIntentOverlay(intent);
-    const systemPrompt = overlay ? `${shaped}\n${overlay}` : shaped;
+    const systemPrompt = overlay ? `${withTask}\n${overlay}` : withTask;
 
     // --- Context Curator (Pass 2) ---
     // Turn flat grounding into an explicit token-budget problem. The curator

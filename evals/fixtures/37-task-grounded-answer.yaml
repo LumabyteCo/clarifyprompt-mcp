@@ -1,0 +1,14 @@
+name: task-grounded-answer
+description: 'Phase 1: grounded RAG answering profile. The compiled prompt must bind the model to supplied evidence, require citations, and demand explicit insufficient-evidence behavior instead of answering from training memory.'
+tags: [task, chat, rag, regression]
+input:
+  prompt: 'what is the refund window for annual plans?'
+  category: chat
+  task: grounded-answer
+  mode: detailed
+  skip_intent_resolution: true
+expected:
+  category: chat
+  task: grounded-answer
+  system_prompt_must_contain: ['Task Profile: GROUNDED ANSWER (RAG)', 'insufficient']
+  no_error: true

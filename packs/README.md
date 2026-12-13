@@ -2,6 +2,8 @@
 
 This directory holds the **knowledge packs** that ship with `clarifyprompt-mcp` and the built-in **platform packs** that the optimizer auto-loads at boot.
 
+Platform entries carry `verifiedAt` / `source` metadata when their facts were checked against a primary source. The runtime reports each platform as `verified`, `review-due`, or `unverified` — an old date means "re-check this", never "this is wrong", and a date is never back-filled.
+
 Two different things live here. The distinction matters.
 
 ## What's in this folder
@@ -9,7 +11,7 @@ Two different things live here. The distinction matters.
 | Path | What it is | Loaded how |
 |---|---|---|
 | `packs/*.md` | **Knowledge packs.** Brand voices, coding conventions, compliance rules, domain prompting patterns. Apache-2.0 unless dual-licensed in frontmatter. | On-demand via `load_knowledge_pack({source: <URL or path>, scope: ...})`. |
-| `packs/platforms/*.yaml` | **Built-in platform configs.** Source of truth for the 58+ platforms the optimizer knows about (chat, code, image, video, music, voice, document). | Auto-loaded at module init by `platformLoader.ts`. See [`platforms/README.md`](./platforms/README.md). |
+| `packs/platforms/*.yaml` | **Built-in platform configs.** Source of truth for the 60+ platforms the optimizer knows about (chat, code, image, video, music, voice, document), including `verifiedAt`-dated currency metadata. | Auto-loaded at module init by `platformLoader.ts`. A generated fallback snapshot keeps a broken install bootable. See [`platforms/README.md`](./platforms/README.md). |
 
 If you want to add a new AI platform (a new image-gen tool, a new chat model), see [`platforms/README.md`](./platforms/README.md) — not this file.
 
@@ -47,6 +49,7 @@ Packs get chunked at H2 boundaries, embedded, and made available for semantic re
 | [`higgsfield-creative-handbook`](./higgsfield-creative-handbook.md) | Higgsfield model selection, prompt structure, camera moves, Soul ID workflow |
 | [`nextjs-14-best-practices`](./nextjs-14-best-practices.md) | Server-first Next.js 14 App Router conventions |
 | [`sox-compliance`](./sox-compliance.md) | Sarbanes-Oxley 404 guardrails for AI-assisted financial work |
+| [`meshy-tripo-3d-brief`](./meshy-tripo-3d-brief.md) | Verified Meshy/Tripo 3D facts, brief anatomy, credit-wasting mistakes |
 
 ## Authoring a new pack
 

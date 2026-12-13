@@ -1,0 +1,52 @@
+name: Currency
+
+# Report-only maintenance. Nothing here writes to packs/ — a red run is the
+# notification that a human should review the uploaded report.
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays, 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: currency
+  cancel-in-progress: false
+
+jobs:
+  review:
+    name: Platform-pack currency review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build (the report imports dist)
+        run: npm run build
+
+      - name: Currency report + gate
+        run: npm run currency:check
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: currency-report
+          path: evals/currency/report-*.md
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Job summary
+        if: always()
+        run: |
+          for f in evals/currency/report-*.md; do
+            [ -f "$f" ] && cat "$f" >> "$GITHUB_STEP_SUMMARY"
+          done

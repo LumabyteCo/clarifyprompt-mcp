@@ -1,0 +1,14 @@
+name: task-profiles-not-inferred
+description: 'Phase 1 negative: task profiles are explicit-only. A prompt with no `task` must not receive any profile block — no auto-inference, no silent second taxonomy. Also proves the no-task system prompt is unchanged by the feature.'
+tags: [task, regression, negative]
+input:
+  prompt: 'a dragon flying over a castle at sunset'
+  category: image
+  platform: midjourney
+  mode: detailed
+  skip_intent_resolution: true
+expected:
+  category: image
+  platform: midjourney
+  system_prompt_must_not_contain: ['Task Profile:']
+  no_error: true

@@ -30,6 +30,7 @@ import { groundPrompt, type GroundResult } from '../grounding/ground.js';
 import { critiquePrompt, type CritiqueResult, type CritiqueCriterion } from '../critique/critique.js';
 import { getOptimizationEngine } from '../optimization/engine.js';
 import type { OptimizationResult, UserProvidedSource } from '../optimization/types.js';
+import type { TaskProfileId } from '../optimization/tasks.js';
 import type { Category, Mode } from '../config/categories.js';
 
 export interface ComposeInputs {
@@ -88,6 +89,8 @@ export interface ComposeInputs {
   platform?: string;
   mode?: Mode;
   modeExplicit?: boolean;
+  /** Explicit task profile (Phase 1) — forwarded to ground/optimize. */
+  task?: TaskProfileId;
   enrichContext?: boolean;
   sessionId?: string;
   filePath?: string;
@@ -254,6 +257,7 @@ export async function composePrompt(inputs: ComposeInputs): Promise<ComposeResul
         platform: inputs.platform,
         mode: inputs.mode,
         modeExplicit: inputs.modeExplicit,
+        task: inputs.task,
         cwd: inputs.cwd,
         filePath: inputs.filePath,
         fileLanguage: inputs.fileLanguage,
@@ -278,6 +282,7 @@ export async function composePrompt(inputs: ComposeInputs): Promise<ComposeResul
         platform: inputs.platform,
         mode: inputs.mode,
         modeExplicit: inputs.modeExplicit,
+        task: inputs.task,
         enrichContext: inputs.enrichContext,
         sessionId: inputs.sessionId,
         filePath: inputs.filePath,

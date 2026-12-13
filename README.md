@@ -9,8 +9,10 @@
 
 A **context-aware MCP prompt compiler** that transforms vague prompts into platform-optimized prompts for 60+ AI platforms across 7 categories — grounded in your workspace signals (CLAUDE.md, AGENTS.md, .cursorrules, package.json), resolved intent, and the capabilities of the target model.
 
-Send a raw prompt. ClarifyPrompt gathers the right context, resolves what you're actually trying to do, and returns a version specifically optimized for Midjourney, GPT Image 2, Veo, Runway, Kling, Seedance, Higgsfield, ElevenLabs, Suno, Claude, ChatGPT, Cursor, or any of the 61 supported platforms — with the right syntax, parameters, structure, and grounding.
+Send a raw prompt. ClarifyPrompt gathers the right context, resolves what you're actually trying to do, and returns a version specifically optimized for Midjourney, GPT Image 2, Veo, Runway, Kling, Seedance, Higgsfield, ElevenLabs, Suno, Claude, ChatGPT, Cursor, or any of the 63 supported platforms — with the right syntax, parameters, structure, and grounding.
 
+> **New in 1.18.0: optional task profiles.** `optimize_prompt`, `ground_prompt`, and `compose_prompt` accept a `task` that shapes *what the compiled prompt must instruct*, independent of platform dialect: `vector-illustration` (SVG), `3d-asset`, `ocr-extraction`, `transcription`, `grounded-answer` (RAG + citations), `retrieval-query-rewrite`, `agent-instructions`. Explicit-only — never auto-inferred — and it survives compact shaping, so 7–8B local models receive it. Discover them with `list_tasks`.
+>
 > **New in 1.17.0:** **security release for the HTTP transports — upgrade now if you serve over `streamable-http` or `a2a`.** Those servers had no login and no check on where requests came from, so a web page you visited (or, on `0.0.0.0`, anyone on your network) could call every tool. They now reject requests addressed to unknown host names, support a bearer token (`CLARIFYPROMPT_HTTP_TOKEN`, required off-loopback), only read files under `CLARIFYPROMPT_ALLOWED_ROOTS`, and only fetch pack URLs from public addresses. stdio, the default, was not affected. See [Serving over HTTP](#serving-over-http-streamable-http--a2a) and [CHANGELOG.md](./CHANGELOG.md).
 >
 > **New in 1.16.0:** **the platform-currency release.** Every built-in pack fact-verified against current vendor docs (2026-10-05) — Midjourney V8.x, Runway Gen-4.5, Veo 3.1, Kling 3.0/Omni, Pika 2.2, Suno v6, ElevenLabs v3, gpt-4o-mini-tts, GPT Image 2 — each entry now carries a `verifiedAt` date. **Sora retired everywhere** (OpenAI shut the Videos API 2026-09-24, no replacement); new platforms: Seedance, ElevenLabs Music v2.5, Lyria 3.5. Plus the **dialect-currency benchmark**: 12 of the newest Ollama Cloud models asked to write platform prompts unprompted — 12/13 emit stale Midjourney flags, 12/12 write fluent prompts for dead Sora, zero hedge. Grounded mode re-runs the same asks with the pack facts injected and the scores flip. See [the benchmark](./evals/dialect-benchmark/RESULTS.md) and [CHANGELOG.md](./CHANGELOG.md).
@@ -614,7 +616,7 @@ Four core operations as first-class MCP tools that compose. Use any tool standal
 - **Local JSONL tracing** — every optimization writes a structured trace line (now with `shape`, `groundingSources`, `error` fields) to `$CLARIFYPROMPT_HOME/traces/YYYY-MM-DD.jsonl`. **Nothing is uploaded.** Toggle via `CLARIFYPROMPT_TRACE=off`.
 - **Unified `$CLARIFYPROMPT_HOME`** — one env var for everything ClarifyPrompt writes. Legacy `CLARIFYPROMPT_CONFIG_DIR` / `CLARIFYPROMPT_DATA_DIR` still work (deprecation hint, silenceable).
 - **Three transports** — `stdio` (default), `streamable-http` (MCP over Node `http`, stateful sessions + `/health`), and `a2a` (an **Agent-to-Agent** peer: agent card, JSON-RPC `message/send` + SSE `message/stream`, task cancellation, `input-required` clarification). One `CLARIFYPROMPT_TRANSPORT` env var; stdio behavior is byte-identical to before. The HTTP transports check `Host`/`Origin`, support a bearer token, and limit tool file access to `CLARIFYPROMPT_ALLOWED_ROOTS` ([details](#serving-over-http-streamable-http--a2a)).
-- **61 platforms, 7 categories, `verifiedAt`-dated packs, custom platforms** — every built-in fact-verified against current vendor docs as of 2026-10-05, with new platforms (Seedance, ElevenLabs Music, Lyria) and Sora retired.
+- **63 platforms, 7 categories, `verifiedAt`-dated packs, custom platforms** — 23 entries fact-verified against vendor docs on 2026-10-05; the rest are reported as **unverified** (`list_platforms` → `verification`) rather than silently assumed current. Sora retired; Seedance, ElevenLabs Music, and Lyria added.
 - **Any LLM, any provider.** One code path works with **any OpenAI-compatible API** — Ollama (local + cloud), LM Studio, vLLM, OpenAI, Google Gemini, xAI Grok, Groq, Mistral, DeepSeek, Cohere, Perplexity, Together, Fireworks, OpenRouter — plus **Anthropic Claude** directly. Reasoning models (`o1/o3/o4`, `deepseek-reasoner`, `gpt-oss`, `*-thinking`) are auto-detected and given a larger token budget so they actually produce content. [See 15+ pre-configured provider examples below](#provider-examples).
 - **Apache-2.0, forever.** Open-source core, no relicensing.
 
@@ -708,7 +710,7 @@ Add to your `.cursor/mcp.json`:
 [AI Butler](https://github.com/LumabyteCo/aibutler) is a self-hosted
 personal AI agent runtime — single Go binary, multi-channel chat, MCP
 ecosystem hub. Drop ClarifyPrompt into its `mcp.servers` config and
-the agent picks up all 23 tools as native capabilities, callable from
+the agent picks up all 24 tools as native capabilities, callable from
 any channel (web chat, terminal, Telegram, Slack, etc.). AI Butler
 discovers tools dynamically via MCP's `tools/list`, so adding /
 removing tools in ClarifyPrompt updates the agent's surface
@@ -737,9 +739,9 @@ with `clarifyprompt.`:
 ![AI Butler webchat showing the agent listing the clarifyprompt tools with one-line descriptions](docs/screenshots/aibutler/02-tool-listing.png)
 
 > 📸 **Screenshots above are from a 1.2-era integration (11 tools).**
-> Current `1.6.x` exposes **23 tools** — `optimize_prompt`,
+> Current builds expose **24 tools** — `optimize_prompt`,
 > `clarify_with_user`, `ground_prompt`, `critique_prompt`,
-> `compose_prompt`, plus the management / inspection / memory
+> `compose_prompt`, `list_tasks`, plus the management / inspection / memory
 > tools (`memory_search`, `memory_remember`, `memory_forget`,
 > `memory_list_facts`, knowledge-pack tools, traces, custom
 > platforms, etc.). AI Butler picks them up automatically via the
@@ -1172,6 +1174,26 @@ Lists available platforms for a given category, including custom registered plat
 
 Lists all 7 output modes with descriptions.
 
+### `list_tasks`
+
+Lists the optional task profiles that shape **what** a compiled prompt must instruct, independent of platform dialect:
+
+| Task | What the compiled prompt is forced to do | Typical category |
+|---|---|---|
+| `vector-illustration` | Clean vector/SVG: geometry, flat fills, palette, no raster effects | `image` |
+| `ocr-extraction` | Exact transcription: layout, tables, `[illegible]` instead of guesses | `document` |
+| `transcription` | Faithful speech: speakers, timestamps, disfluency and uncertainty policy | `document` |
+| `grounded-answer` | Answer only from evidence, cite claims, say when evidence is insufficient | `chat` |
+| `retrieval-query-rewrite` | Queries only: entities/filters preserved, acronyms expanded, multi-intent split | `chat` |
+| `agent-instructions` | Tools, boundaries, stop condition, failure behavior, output contract | `chat`, `code` |
+| `3d-asset` | 3D brief: topology, face budget, PBR maps, scale/origin, pose, export formats | `image`, `chat`, `code` |
+
+Pass the id as `task` to `optimize_prompt`, `ground_prompt`, or `compose_prompt`. Task profiles are **explicit-only** — passing none leaves behavior byte-identical to before — and an unknown id returns a clear error listing the valid ones. The block is appended after prompt shaping, so compact-shaped 7–8B models still receive it.
+
+```json
+{ "prompt": "pull vendor and total out of this invoice scan", "category": "document", "task": "ocr-extraction" }
+```
+
 ### `register_platform`
 
 Register a new custom AI platform for prompt optimization.
@@ -1270,7 +1292,7 @@ Example instruction file (`my-llm.md`):
 
 ### Override Built-in Platforms
 
-You can add custom instructions to any of the 61 built-in platforms using `update_platform`. This lets you customize how prompts are optimized for platforms like Midjourney, Claude, or Veo without modifying the defaults.
+You can add custom instructions to any of the 63 built-in platforms using `update_platform`. This lets you customize how prompts are optimized for platforms like Midjourney, Claude, or Veo without modifying the defaults.
 
 ### Config Directory
 
@@ -1282,14 +1304,27 @@ A **knowledge pack** is a markdown document with optional YAML frontmatter that 
 
 ### Bundled starter packs
 
-Four packs ship in every npm tarball under `packs/`:
+Five packs ship in every npm tarball under `packs/`:
 
 | Pack | What it teaches |
 |---|---|
 | [`anthropic-brand-voice`](./packs/anthropic-brand-voice.md) | Anthropic's public-facing tone, register, and word choices |
 | [`higgsfield-creative-handbook`](./packs/higgsfield-creative-handbook.md) | Higgsfield model selection, prompt structure, camera moves, Soul ID workflow |
+| [`meshy-tripo-3d-brief`](./packs/meshy-tripo-3d-brief.md) | Verified Meshy/Tripo 3D facts, brief anatomy, credit-wasting mistakes |
 | [`nextjs-14-best-practices`](./packs/nextjs-14-best-practices.md) | Server-first Next.js 14 App Router conventions |
 | [`sox-compliance`](./packs/sox-compliance.md) | Sarbanes-Oxley 404 guardrails for AI-assisted financial work |
+
+### Keeping pack facts current
+
+Built-in platform entries carry `verifiedAt` + `source`, and optionally a fetchable `sourceUrl`. A scheduled, **report-only** job lists what needs review — age past the window, unverified entries, and sources whose page hash moved — and uploads it as an artifact. It never edits a pack; facts and dates change only in a reviewed PR:
+
+```bash
+npm run currency:report     # inventory, no network
+npm run currency:check      # fetch watched sources, fail if review items exist
+npm run currency:snapshot   # re-capture hashes (refuses if any source is down)
+```
+
+Policy and loop: [`evals/currency/README.md`](./evals/currency/README.md).
 
 ### Loading a pack
 
@@ -1566,7 +1601,7 @@ Supported as a first-class case. The engine auto-detects reasoners at family lev
 ```
 clarifyprompt-mcp/
   src/
-    index.ts                           MCP server entry point (23 tools, 6 resources: 1 static + 4 templates + 1 ui panel)
+    index.ts                           MCP server entry point (24 tools, 6 resources: 1 static + 4 templates + 1 ui panel)
     apps/                              MCP Apps compose panel (panel.html template + panel.ts, bundled at build time)
     engine/
       config/

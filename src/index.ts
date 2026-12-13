@@ -10,6 +10,7 @@ import { getOptimizationEngine } from "./engine/optimization/engine.js";
 import { CATEGORIES, MODES, getPlatformById, type Category } from "./engine/config/categories.js";
 import { getConfigStore } from "./engine/config/persistence.js";
 import { getPlatformRegistry } from "./engine/config/registry.js";
+import { platformCurrency, reviewDueDays } from "./engine/config/currency.js";
 import { buildContextBundle } from "./engine/context/bundle.js";
 import { getSessionStore } from "./engine/context/sessionSignals.js";
 import { getTraceWriter } from "./engine/trace/writer.js";
@@ -21,9 +22,10 @@ import { buildElicitationForm, applyElicitedAnswers } from "./engine/clarificati
 import { groundPrompt } from "./engine/grounding/ground.js";
 import { critiquePrompt } from "./engine/critique/critique.js";
 import { composePrompt } from "./engine/composition/compose.js";
+import { TASK_PROFILE_IDS, isTaskProfileId, listTaskProfiles, type TaskProfileId } from "./engine/optimization/tasks.js";
 import { startTransport } from "./transport.js";
 
-const VERSION = "1.17.0";
+const VERSION = "1.18.0";
 
 // MCP Apps (extension io.modelcontextprotocol/ui): compose_prompt renders an
 // interactive result panel in hosts that support it (Claude Desktop, ChatGPT,
@@ -39,6 +41,10 @@ const COMPOSE_PANEL_PATH = path.join(
 
 const CATEGORY_ENUM = z.enum(["chat", "image", "voice", "video", "music", "code", "document"]);
 const MODE_ENUM = z.enum(["concise", "detailed", "structured", "step-by-step", "bullet-points", "technical", "simple"]);
+// Task profiles are validated in the handler (not by z.enum) so an unknown id
+// returns a friendly isError payload with the available ids — a protocol-level
+// validation error would be opaque to most hosts.
+const TASK_IDS_HINT = TASK_PROFILE_IDS.join(", ");
 
 // --- Structured-output helpers (1.7.0) ---------------------------------------
 //
@@ -78,6 +84,19 @@ function fail(payload: Payload) {
   };
 }
 
+/**
+ * Friendly rejection for an unknown task profile. Returns `undefined` when the
+ * value is valid or absent, so handlers stay one line.
+ */
+function rejectUnknownTask(task?: string) {
+  if (task === undefined || isTaskProfileId(task)) return undefined;
+  return fail({
+    error: `Unknown task profile '${task}'.`,
+    available_tasks: TASK_PROFILE_IDS,
+    hint: "Call list_tasks for the full descriptions, or omit `task` for the default behavior.",
+  });
+}
+
 // --- Output schemas (1.7.0) ---------------------------------------------------
 
 const LOOSE = z.object({}).passthrough();
@@ -107,6 +126,7 @@ const OPTIMIZATION_OUT = z.object({
 const CATEGORIES_OUT = z.object({ categories: z.array(LOOSE) }).partial().passthrough();
 const PLATFORMS_OUT = z.object({ platforms: z.array(LOOSE) }).partial().passthrough();
 const MODES_OUT = z.object({ modes: z.array(z.unknown()) }).partial().passthrough();
+const TASKS_OUT = z.object({ tasks: z.array(LOOSE) }).partial().passthrough();
 
 const PLATFORM_MUTATION_OUT = z.object({
   success: z.boolean(),
@@ -261,7 +281,7 @@ server.registerTool(
   "optimize_prompt",
   {
     title: "Optimize a prompt for a platform",
-    description: "Optimize a prompt for a specific AI platform. Context-aware: auto-gathers workspace signals (CLAUDE.md / AGENTS.md / .cursorrules / package.json), resolves intent + category + recommended mode in a single analysis step, shapes the system prompt to the target model's capabilities, and grounds the rewrite in a priority-ordered Grounding Context. Supports 61 platforms across 7 categories (verifiedAt-dated packs), plus custom registered platforms. Category, platform, and mode are all optional — the engine chooses sane defaults from the analysis.",
+    description: "Optimize a prompt for a specific AI platform. Context-aware: auto-gathers workspace signals (CLAUDE.md / AGENTS.md / .cursorrules / package.json), resolves intent + category + recommended mode in a single analysis step, shapes the system prompt to the target model's capabilities, and grounds the rewrite in a priority-ordered Grounding Context. Supports 63 platforms across 7 categories (verifiedAt-dated packs), plus custom registered platforms. Category, platform, and mode are all optional — the engine chooses sane defaults from the analysis.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     outputSchema: OPTIMIZATION_OUT,
     inputSchema: {
@@ -269,6 +289,7 @@ server.registerTool(
     category: CATEGORY_ENUM.optional().describe("Prompt category. Auto-detected via the analyzer when omitted. When provided, the analyzer can still override if it's confident the hint is wrong."),
     platform: z.string().optional().describe("Target platform ID (e.g. midjourney, dall-e, veo, runway, suno, claude, cursor, or a custom platform ID). Uses category default when omitted."),
     mode: MODE_ENUM.optional().describe("Output mode. When omitted, the engine uses the analyzer's intent-derived recommendation (e.g. production-code → technical, quick-draft → concise). When passed, user choice wins."),
+    task: z.string().optional().describe(`Optional task profile that shapes WHAT the compiled prompt must instruct (independent of platform dialect): ${TASK_IDS_HINT}. Explicit-only — never auto-inferred. See list_tasks for descriptions.`),
     enrich_context: z.boolean().optional().default(false).describe("Use web search for context enrichment (Tavily/Brave/Serper/SerpAPI/Exa/SearXNG). Results merge into the single Grounding Context block."),
     session_id: z.string().optional().describe("Session ID to stitch related optimizations so the engine can reuse accepted prior outputs as few-shot examples. Auto-generated when omitted."),
     file_path: z.string().optional().describe("Active file path — infers language and grounds the rewrite"),
@@ -282,6 +303,8 @@ server.registerTool(
     },
   },
   async (args) => {
+    const badTask = rejectUnknownTask(args.task);
+    if (badTask) return badTask;
     const engine = getOptimizationEngine();
     const result = await engine.optimize({
       prompt: args.prompt,
@@ -289,6 +312,7 @@ server.registerTool(
       platform: args.platform || undefined,
       mode: args.mode,
       modeExplicit: args.mode !== undefined,
+      task: args.task as TaskProfileId | undefined,
       enrichContext: args.enrich_context,
       sessionId: args.session_id,
       filePath: args.file_path,
@@ -346,15 +370,28 @@ server.registerTool(
     const cat = CATEGORIES.find(c => c.id === category);
     const registry = getPlatformRegistry();
     const platforms = await registry.getPlatformsForCategory(category);
-    const result = platforms.map(p => ({
-      id: p.id,
-      label: p.label,
-      description: p.description,
-      is_default: p.id === cat?.defaultPlatform,
-      is_custom: p.isCustom || false,
-      syntax_hints: p.syntaxHints,
-      has_instructions: !!(p.instructions || p.instructionsFile),
-    }));
+    const result = platforms.map(p => {
+      const currency = platformCurrency(p);
+      return {
+        id: p.id,
+        label: p.label,
+        description: p.description,
+        is_default: p.id === cat?.defaultPlatform,
+        is_custom: p.isCustom || false,
+        syntax_hints: p.syntaxHints,
+        has_instructions: !!(p.instructions || p.instructionsFile),
+        // Currency metadata (P0). Additive: `verification` is one of
+        // verified | review-due | unverified. `review-due` is a maintenance
+        // signal ("a human should re-check this"), never a claim of staleness.
+        verified_at: p.verifiedAt,
+        verification: currency.status,
+        verification_age_days: currency.ageDays,
+        review_due: currency.reviewDue,
+        review_window_days: reviewDueDays(),
+        source_url: p.sourceUrl,
+        sources: p.source ? [p.source, ...(p.sources ?? [])] : p.sources,
+      };
+    });
     return okList("platforms", result);
   }
 );
@@ -369,6 +406,18 @@ server.registerTool(
     inputSchema: {},
   },
   async () => okList("modes", MODES as unknown as unknown[])
+);
+
+server.registerTool(
+  "list_tasks",
+  {
+    title: "List task profiles",
+    description: "List the optional task profiles. A task profile shapes WHAT the compiled prompt must instruct (OCR extraction, transcription, vector/SVG illustration, grounded RAG answering, retrieval-query rewrite, agent instructions), independent of which platform dialect it targets. Task profiles are explicit-only: pass `task` to optimize_prompt / ground_prompt / compose_prompt.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    outputSchema: TASKS_OUT,
+    inputSchema: {},
+  },
+  async () => okList("tasks", listTaskProfiles())
 );
 
 // --- Custom Platform Management ---
@@ -1095,6 +1144,7 @@ server.registerTool(
       category: CATEGORY_ENUM.optional(),
       platform: z.string().optional(),
       mode: MODE_ENUM.optional(),
+      task: z.string().optional().describe(`Optional task profile (${TASK_IDS_HINT}). Explicit-only; invalid ids return a clear error.`),
       cwd: z.string().optional(),
       file_path: z.string().optional(),
       file_language: z.string().optional(),
@@ -1108,6 +1158,8 @@ server.registerTool(
     },
   },
   async (args) => {
+    const badTask = rejectUnknownTask(args.task);
+    if (badTask) return badTask;
     try {
       const result = await groundPrompt({
         prompt: args.prompt,
@@ -1116,6 +1168,7 @@ server.registerTool(
         platform: args.platform,
         mode: args.mode,
         modeExplicit: args.mode !== undefined,
+        task: args.task as TaskProfileId | undefined,
         cwd: args.cwd,
         filePath: args.file_path,
         fileLanguage: args.file_language,
@@ -1221,6 +1274,7 @@ server.registerTool(
     category: CATEGORY_ENUM.optional(),
     platform: z.string().optional(),
     mode: MODE_ENUM.optional(),
+    task: z.string().optional().describe(`Optional task profile forwarded to the ground/optimize core stage (${TASK_IDS_HINT}). Explicit-only; invalid ids return a clear error.`),
     enrich_context: z.boolean().optional().default(false),
     session_id: z.string().optional(),
     file_path: z.string().optional(),
@@ -1234,6 +1288,8 @@ server.registerTool(
     },
   },
   async (args, extra) => {
+    const badTask = rejectUnknownTask(args.task);
+    if (badTask) return badTask;
     // Cancellation + progress (1.10.0). `extra.signal` fires when the client
     // sends notifications/cancelled for this request — plumbed all the way to
     // the in-flight LLM fetch. Progress is emitted only when the client opted
@@ -1267,6 +1323,7 @@ server.registerTool(
       platform: args.platform,
       mode: args.mode,
       modeExplicit: args.mode !== undefined,
+      task: args.task as TaskProfileId | undefined,
       enrichContext: args.enrich_context,
       sessionId: args.session_id,
       filePath: args.file_path,

@@ -180,6 +180,7 @@ const CHECK_WEIGHTS = {
   mode: 1.0,
   mode_source: 1.0,
   recommended_mode: 1.0,
+  task: 2.0,
   shape_budget: 1.0,
   shape_max_tokens_min: 0.5,
   shape_max_tokens_max: 0.5,
@@ -265,6 +266,7 @@ function scoreCheck(name, expected, actual, opts = {}) {
     case 'mode':
     case 'mode_source':
     case 'recommended_mode':
+    case 'task':
     case 'shape_budget': {
       const pass = actual === expected;
       return { passed: pass, detail: pass ? `${actual}` : `expected ${expected}, got ${actual}` };
@@ -507,6 +509,7 @@ function evaluateFixture(fixture, result, systemPrompt, tool) {
       case 'mode':                           actual = result.mode; break;
       case 'mode_source':                    actual = result.modeSource; break;
       case 'recommended_mode':               actual = result.analysis?.recommendedMode; break;
+      case 'task':                           actual = isCompose ? result.optimization?.task : result.task; break;
       case 'shape_budget':                   actual = result.shape?.systemPromptBudget; break;
       case 'shape_max_tokens_min':           actual = result.shape?.maxTokens; break;
       case 'shape_max_tokens_max':           actual = result.shape?.maxTokens; break;

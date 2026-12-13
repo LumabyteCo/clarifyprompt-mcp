@@ -1,5 +1,5 @@
 name: nano-banana-platform
-description: 'Nano Banana (Google Gemini 2.5 Flash Image) is a built-in image platform (1.15.0). Verify it resolves from packs/platforms/image.yaml and injects its declared syntax hints, and that its hand-written strategy guidance reaches the rendered system prompt. Deterministic surfaces (platform resolution + grounding source + system prompt) — not the model-dependent output.'
+description: 'Nano Banana (Google Gemini 2.5 Flash Image) is a built-in image platform (1.15.0). Verify it resolves from packs/platforms/image.yaml and that its pack guidance + syntax hints are DELIVERED to the rewrite. Since P0-7 the guidance lives in the pack (`instructions`) and reaches the model through the grounding context — which is also the only channel available to compact-shaped 7-8B models, where platform guidance is intentionally trimmed from the system prompt. Deterministic surfaces only (platform resolution + grounding sources + system prompt), not model-dependent output.'
 tags: [platform, image, nano-banana, regression]
 input:
   prompt: 'a cozy coffee shop on a rainy afternoon'
@@ -10,7 +10,7 @@ input:
 expected:
   category: image
   platform: nano-banana
-  grounding_sources_must_include: ['platform-hints']
-  # Hand-written guidance block must be present (non-compact model shapes).
-  system_prompt_must_contain: ['NANO BANANA']
+  # platform-hints = syntax hints; platform-guidance = the pack's `instructions`
+  # block. Both prove the entry loaded AND the curator routed it to the model.
+  grounding_sources_must_include: ['platform-hints', 'platform-guidance']
   no_error: true

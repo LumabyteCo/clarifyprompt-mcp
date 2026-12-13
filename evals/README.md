@@ -59,7 +59,7 @@ Every key is optional. The harness only scores what you declare.
 
 | Key | Meaning |
 |---|---|
-| `category`, `platform`, `intent`, `mode`, `mode_source`, `recommended_mode`, `shape_budget` | Equal-match assertions on the corresponding result field |
+| `category`, `platform`, `intent`, `mode`, `mode_source`, `recommended_mode`, `task`, `shape_budget` | Equal-match assertions on the corresponding result field |
 | `intent_confidence`, `intent_confidence_min` | `low` / `medium` / `high` — the `_min` variant accepts higher confidence too |
 | `shape_max_tokens_min`, `shape_max_tokens_max` | Bounds on `result.shape.maxTokens` |
 | `must_contain`, `must_not_contain` | Case-insensitive substring matches against `optimizedPrompt` |

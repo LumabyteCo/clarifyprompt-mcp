@@ -1,0 +1,14 @@
+name: task-retrieval-query-rewrite
+description: 'Phase 1: retrieval query rewrite profile. The compiled prompt must produce retrieval queries only — entities and filters preserved, acronyms expanded, multi-intent split — and must not answer the question.'
+tags: [task, chat, rag, regression]
+input:
+  prompt: 'what did the Q3 board say about ARR targets in EMEA vs NA?'
+  category: chat
+  task: retrieval-query-rewrite
+  mode: structured
+  skip_intent_resolution: true
+expected:
+  category: chat
+  task: retrieval-query-rewrite
+  system_prompt_must_contain: ['Task Profile: RETRIEVAL QUERY REWRITE', 'do not answer']
+  no_error: true

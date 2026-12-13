@@ -1,5 +1,6 @@
 import type { Category, Mode } from '../config/categories.js';
 import type { ContextBundle, Intent } from '../context/types.js';
+import type { TaskProfileId } from './tasks.js';
 
 export interface AcceptedExampleRef {
   id: string;
@@ -24,6 +25,8 @@ export interface OptimizationContext {
   category: Category;
   platform?: string;
   mode: Mode;
+  /** Explicit task profile (Phase 1). Rendered after prompt shaping so it survives compact budgets. */
+  task?: TaskProfileId;
   enrichWithContext?: boolean;
   contextSources?: string[];
   webSearchSources?: string[];
@@ -58,6 +61,8 @@ export interface OptimizationResult {
   platform?: string;
   mode: Mode;
   modeSource?: 'user' | 'analyzer' | 'default';
+  /** Echoes the task profile actually applied (omitted when none was requested). */
+  task?: TaskProfileId;
   context?: {
     enriched: boolean;
     sources: string[];

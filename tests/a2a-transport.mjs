@@ -104,6 +104,19 @@ try {
       ? ok('empty prompt → clean failed task (not an opaque internal error)')
       : bad('empty-prompt failed task', JSON.stringify(j1).slice(0, 160));
 
+    // AH1b: unknown task profile → clean failed task naming the valid ids.
+    // Matches the MCP behaviour; a silently ignored typo would compile a prompt
+    // missing the rules the peer asked for.
+    const r1b = await fetch(A2A, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      jsonrpc: '2.0', id: 11, method: 'message/send',
+      params: { message: { kind: 'message', messageId: randomUUID(), role: 'user', parts: [{ kind: 'text', text: JSON.stringify({ prompt: 'compile me', task: 'not-a-task' }) }] } },
+    }) });
+    const j1b = await r1b.json();
+    const j1bText = JSON.stringify(j1b);
+    (j1b.result?.kind === 'task' && j1b.result.status?.state === 'failed' && /Unknown task profile/.test(j1bText) && /ocr-extraction/.test(j1bText))
+      ? ok('unknown task profile → failed task listing available ids')
+      : bad('unknown task profile', j1bText.slice(0, 200));
+
     // AH2: malformed JSON body → spec-correct JSON-RPC -32700 parse error.
     const r2 = await fetch(A2A, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{ this is not json ' });
     const j2 = await r2.json();

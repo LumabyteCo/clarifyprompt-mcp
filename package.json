@@ -1,8 +1,8 @@
 {
   "name": "clarifyprompt-mcp",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "mcpName": "io.github.LumabyteCo/clarifyprompt",
-  "description": "Context-aware MCP prompt compiler with a composable pipeline: clarify_with_user → ground_prompt OR optimize_prompt → critique_prompt, all in one call via compose_prompt. Persistent memory, knowledge packs, explicit token-budget curation, reflective learning, 61 AI platforms, workspace signals (CLAUDE.md / AGENTS.md / .cursorrules), reasoning-model support. Deterministic eval harness ships with the package.",
+  "description": "Context-aware MCP prompt compiler with a composable pipeline: clarify_with_user → ground_prompt OR optimize_prompt → critique_prompt, all in one call via compose_prompt. Persistent memory, knowledge packs, explicit token-budget curation, reflective learning, 63 AI platforms, 7 task profiles (OCR, transcription, SVG, 3D briefs, RAG, query rewrite, agent instructions), workspace signals (CLAUDE.md / AGENTS.md / .cursorrules), reasoning-model support. Deterministic eval harness ships with the package.",
   "type": "module",
   "bin": {
     "clarifyprompt-mcp": "dist/index.js"
@@ -17,7 +17,9 @@
     ".env.example"
   ],
   "scripts": {
-    "build": "tsc && node scripts/build-panel.mjs",
+    "gen:packs": "node scripts/gen-platform-fallback.mjs",
+    "check:packs": "node scripts/gen-platform-fallback.mjs --check",
+    "build": "npm run gen:packs && tsc && node scripts/build-panel.mjs",
     "start": "node dist/index.js",
     "dev": "tsc --watch",
     "prepublishOnly": "npm run build",
@@ -33,9 +35,18 @@
     "test:security": "node tests/http-security.mjs",
     "test:a2a": "node tests/a2a-transport.mjs",
     "test:apps": "node tests/apps.mjs",
-    "test:all": "npm run test:integration && npm run test:day2 && npm run test:reasoning && npm run test:thinking && npm run test:elicit && npm run test:cancel && npm run test:wire && npm run test:resources && npm run test:security && npm run test:http && npm run test:a2a && npm run test:apps",
+    "test:packs": "node tests/platform-packs.mjs",
+    "test:tasks": "node tests/task-profiles.mjs",
+    "test:all": "npm run test:integration && npm run test:day2 && npm run test:reasoning && npm run test:thinking && npm run test:elicit && npm run test:cancel && npm run test:wire && npm run test:resources && npm run test:packs && npm run test:tasks && npm run test:currency && npm run test:bench && npm run test:security && npm run test:http && npm run test:a2a && npm run test:apps",
     "eval": "node evals/run.mjs",
-    "matrix": "node evals/matrix.mjs"
+    "matrix": "node evals/matrix.mjs",
+    "currency:report": "node scripts/currency-report.mjs",
+    "currency:check": "node scripts/currency-report.mjs --fetch --fail-on=review",
+    "currency:snapshot": "node scripts/currency-report.mjs --fetch --update-snapshots",
+    "test:currency": "node tests/currency-report.mjs",
+    "bench:dialect": "node evals/dialect-benchmark/run.mjs",
+    "bench:plan": "node evals/dialect-benchmark/run.mjs --dry-run",
+    "test:bench": "node tests/benchmark-roster.mjs"
   },
   "dependencies": {
     "@a2a-js/sdk": "^0.3.13",
@@ -44,7 +55,7 @@
     "better-sqlite3": "^12.9.0",
     "js-yaml": "^4.2.0",
     "sqlite-vec": "^0.1.9",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",

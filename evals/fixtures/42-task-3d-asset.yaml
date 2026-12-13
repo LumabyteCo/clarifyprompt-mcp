@@ -1,0 +1,14 @@
+name: task-3d-asset
+description: 'Phase 2 residue: the `3d-asset` profile survived the category pilot because it carried the quality on its own. Available from chat/code/image, so a coding agent can be asked for a Meshy/Tripo brief without a 3D category existing. Block renders post-shaping, so compact 7-8B models receive it.'
+tags: [task, 3d, regression]
+input:
+  prompt: 'a low-poly wooden crate for a game, 5k faces, GLB'
+  category: chat
+  task: 3d-asset
+  mode: structured
+  skip_intent_resolution: true
+expected:
+  category: chat
+  task: 3d-asset
+  system_prompt_must_contain: ['Task Profile: 3D ASSET BRIEF', 'face budget']
+  no_error: true

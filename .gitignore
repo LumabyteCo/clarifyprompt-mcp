@@ -10,5 +10,12 @@ dist/
 .mcpregistry_*
 mcp-publisher
 
+# Currency reports are artifacts; evals/currency/snapshots.json is committed
+evals/currency/report-*.md
+evals/currency/latest.json
+
 # Marketing assets — maintainer-local, not part of the OSS repo
 docs/marketing/
+
+# Maintainer-local expansion roadmap and living status tracker
+docs/roadmap/

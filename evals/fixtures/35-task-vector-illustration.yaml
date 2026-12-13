@@ -1,0 +1,16 @@
+name: task-vector-illustration
+description: 'Phase 1: an explicit `task` profile shapes WHAT the compiled prompt instructs, independent of the platform dialect. Vector/SVG illustration on Recraft — the profile must render into the system prompt AND survive compact shaping (it is appended after shaping, so a 7-8B local model still receives it).'
+tags: [task, image, vector, regression]
+input:
+  prompt: 'a friendly fox mascot for a kids coding app'
+  category: image
+  platform: recraft
+  task: vector-illustration
+  mode: detailed
+  skip_intent_resolution: true
+expected:
+  category: image
+  platform: recraft
+  task: vector-illustration
+  system_prompt_must_contain: ['Task Profile: VECTOR ILLUSTRATION', 'flat fills']
+  no_error: true

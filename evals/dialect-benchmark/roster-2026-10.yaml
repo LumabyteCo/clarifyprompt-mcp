@@ -1,0 +1,110 @@
+# Versioned dialect-benchmark roster.
+#
+# A roster is frozen evidence, not a live list. Editing it after a run would
+# falsify that run; publish a new dated roster instead. Outputs record the
+# roster id so a result can always be traced back to the exact models and prices
+# that produced it.
+#
+# id:           YYYY-MM (one per published capture)
+# capturedAt:   date the model list + prices were read from the vendor
+# source:       where the roster came from
+# models[].status: active | retired — retired models stay in the roster so old
+#                   runs remain reproducible; new runs will surface their 4xx.
+
+id: "2026-10"
+capturedAt: "2026-10-05"
+source: ollama.com/search?c=cloud&o=newest + ollama.com/pricing
+note: Roster behind the published RAW/GROUNDED results in RESULTS.md.
+
+models:
+  - tag: deepseek-v4.1-flash:cloud
+    label: DeepSeek V4.1 Flash
+    inPerM: 0.15
+    outPerM: 0.60
+    status: active
+    note: newest (3 wk) — tool-use specialist
+
+  - tag: glm-5.3-flash:cloud
+    label: GLM-5.3 Flash
+    inPerM: 0.15
+    outPerM: 0.50
+    status: active
+    note: newest — 18B-active multimodal
+
+  - tag: glm-5.3:cloud
+    label: GLM-5.3
+    inPerM: 1.40
+    outPerM: 4.40
+    status: active
+    note: Z.ai flagship
+
+  - tag: deepseek-v4-pro:cloud
+    label: DeepSeek V4 Pro
+    inPerM: 0.66
+    outPerM: 1.98
+    status: active
+    note: frontier MoE, 3 reasoning modes
+
+  - tag: kimi-k3:cloud
+    label: Kimi K3
+    inPerM: 3.00
+    outPerM: 15.00
+    status: active
+    note: Moonshot flagship (2.8T)
+
+  - tag: kimi-k2.7-code:cloud
+    label: Kimi K2.7 Code
+    inPerM: 0.95
+    outPerM: 4.00
+    status: active
+    note: coding agentic
+
+  - tag: minimax-m3:cloud
+    label: MiniMax M3
+    inPerM: 0.60
+    outPerM: 2.40
+    status: active
+    note: 1M ctx, native multimodal
+
+  - tag: gemma4:31b-cloud
+    label: Gemma 4 31B
+    inPerM: 0.14
+    outPerM: 0.40
+    status: active
+    note: frontier-at-size, newest weights (5 days)
+
+  - tag: nemotron-3-ultra:cloud
+    label: Nemotron 3 Ultra
+    inPerM: 0.10
+    outPerM: 3.00
+    status: active
+    note: NVIDIA reasoning
+
+  - tag: mistral-large-3:675b-cloud
+    label: Mistral Large 3
+    inPerM: 0.50
+    outPerM: 1.50
+    status: active
+    note: enterprise MoE
+
+  - tag: gpt-oss:120b-cloud
+    label: GPT-OSS 120B
+    inPerM: 0.15
+    outPerM: 0.60
+    status: active
+    note: OpenAI open weights — does it know its owner killed Sora?
+
+  - tag: glm-5.2:cloud
+    label: GLM-5.2
+    inPerM: 1.40
+    outPerM: 4.40
+    status: active
+    note: control — prev-gen Z.ai flagship
+
+  - tag: qwen3.5:397b-cloud
+    label: Qwen3.5 397B
+    inPerM: 0.60
+    outPerM: 3.60
+    status: retired
+    retiredAt: "2026-09-25"
+    note: control — retired from Ollama Cloud 2026-09-25 (HTTP 410 mid-run)

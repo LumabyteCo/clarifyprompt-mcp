@@ -1,0 +1,14 @@
+name: task-agent-instructions
+description: 'Phase 1: agent instructions profile. The compiled prompt must define role, tools, permission boundaries, stop condition, failure behavior, and an output contract — and forbid inventing tools or parameters.'
+tags: [task, code, agent, regression]
+input:
+  prompt: 'write the system prompt for a coding agent that can read files and run tests but must not push to git'
+  category: code
+  task: agent-instructions
+  mode: structured
+  skip_intent_resolution: true
+expected:
+  category: code
+  task: agent-instructions
+  system_prompt_must_contain: ['Task Profile: AGENT INSTRUCTIONS', 'never invent tools']
+  no_error: true

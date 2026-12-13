@@ -13,6 +13,7 @@ import { summarizeBundleForTrace } from '../trace/types.js';
 import { reconcileMode, getPromptShape, buildGroundingContext } from './groundingContext.js';
 import { getMemoryStore } from '../memory/store.js';
 import type { MemoryMatch } from '../memory/types.js';
+import { getTaskProfile, type TaskProfileId } from './tasks.js';
 
 const VALID_CATEGORIES: Category[] = CATEGORIES.map(c => c.id);
 
@@ -24,6 +25,11 @@ export interface OptimizeRequest {
   // Distinguishes "user didn't pass mode" (→ analyzer-recommended wins) from
   // "user explicitly passed mode" (→ user wins).
   modeExplicit?: boolean;
+  /**
+   * Explicit task profile (Phase 1). Unknown ids are ignored by the engine;
+   * the MCP tool layer rejects them up front with a clear error.
+   */
+  task?: TaskProfileId;
   enrichContext?: boolean;
   sessionId?: string;
   filePath?: string;
@@ -96,6 +102,10 @@ export class OptimizationEngine {
       !!request.modeExplicit,
     );
     const mode = modeChoice.mode;
+    // Task profile (Phase 1): explicit-only. Unknown ids resolve to undefined
+    // here; the tool layer rejects them before this point. An explicit profile
+    // is user intent, so it survives compact shaping (see BaseStrategy).
+    const taskProfile = getTaskProfile(request.task);
 
     // Platform resolution when none was explicitly requested:
     //   - portableByDefault categories (chat/document/code) stay UNSET so the
@@ -151,6 +161,7 @@ export class OptimizationEngine {
       category,
       platform,
       mode,
+      task: taskProfile?.id,
       enrichWithContext: enriched.enriched,
       contextSources: enriched.enriched ? [enriched.context] : undefined,
       webSearchSources: enriched.enriched ? enriched.sources : undefined,
@@ -237,6 +248,7 @@ export class OptimizationEngine {
         category,
         platform,
         mode,
+        ...(taskProfile ? { task: taskProfile.id } : {}),
         input: {
           originalPrompt: request.prompt,
           autoDetectedCategory: autoDetected,
@@ -263,6 +275,7 @@ export class OptimizationEngine {
       platform,
       mode,
       modeSource: modeChoice.source,
+      ...(taskProfile ? { task: taskProfile.id } : {}),
       context: enriched.enriched
         ? { enriched: true, sources: enriched.sources }
         : undefined,

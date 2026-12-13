@@ -14,4 +14,7 @@ expected:
   # syntax hints (model identifiers + cinematic prose conventions). If the
   # platform entry didn't load, this source wouldn't exist.
   grounding_sources_must_include: ['platform-hints']
+  # NOTE: strategy guidance is trimmed under compact shaping (7-8B local models),
+  # so the presence of the HIGGSFIELD block is guarded deterministically in
+  # tests/platform-packs.mjs (C1) rather than asserted on model-dependent output.
   no_error: true

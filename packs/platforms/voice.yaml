@@ -14,13 +14,23 @@ platforms:
     description: Eleven v3 — expressive TTS with audio tags and emotion control; voice cloning from 10s of audio; Flash/Turbo v2.5 for low latency
     verifiedAt: "2026-10-05"
     source: elevenlabs.io
+    sourceUrl: https://elevenlabs.io/docs
     syntaxHints:
       - 'audio tags in v3: [laughs], [whispers], [excited], [sad] — inline emotion/sound direction'
-      - voice settings: stability, similarity, style (v2 API); v3 uses tag-driven expressiveness
+      - "voice settings: stability, similarity, style (v2 API); v3 uses tag-driven expressiveness"
       - conversational v3 model for real-time agents
       - voice cloning — instant (seconds) or professional
       - 32+ languages (v2 multilingual)
       - pronunciation control via respellings/phonetics
+
+    instructions: |
+      Platform-Specific Guidance for ELEVENLABS (v3):
+      - Specify voice selection or clone requirements
+      - v3 audio tags: direct delivery inline — [laughs], [whispers], [excited], [sad], [pause]
+      - v2 API voice settings: stability (0.0-1.0, lower = more variable), similarity, style
+      - Conversational v3 model for real-time agents
+      - Pronunciation control via respellings or phonetic hints
+      - Good for cloned voices, expressive narration, and character work
 
   - id: openai-tts
     label: OpenAI TTS (gpt-4o-mini-tts)
@@ -32,6 +42,14 @@ platforms:
       - speed adjustment (0.25-4.0)
       - no SSML — describe the delivery in words
 
+    instructions: |
+      Platform-Specific Guidance for OPENAI TTS (gpt-4o-mini-tts):
+      - Instruction-following voices: steer tone with natural language ("speak like a sympathetic agent", "whispered, weary")
+      - Legacy voices also available: alloy (neutral), echo (deep), fable (warm), onyx (authoritative), nova (bright), shimmer (soft)
+      - Specify speed (0.25 to 4.0, default 1.0)
+      - No SSML — describe the delivery in words
+      - Good for clear, professional narration
+
   - id: fish-audio
     label: Fish Audio
     description: Voice cloning, multilingual
@@ -41,6 +59,15 @@ platforms:
       - emotional control
       - reference audio
 
+    instructions: |
+      Platform-Specific Guidance for FISH AUDIO:
+      - Specify voice cloning requirements with reference audio
+      - Include multilingual support needs (language, accent)
+      - Add emotional control parameters (happy, sad, neutral, excited)
+      - Describe voice characteristics in detail for cloning
+      - Good for multilingual content and voice cloning
+      - Specify audio quality and format preferences
+
   - id: sesame
     label: Sesame
     description: Conversational AI voices
@@ -49,6 +76,15 @@ platforms:
       - emotional expression
       - natural dialogue
       - character voices
+
+    instructions: |
+      Platform-Specific Guidance for SESAME:
+      - Focus on conversational and natural dialogue style
+      - Include emotional expression cues (warm, empathetic, enthusiastic)
+      - Specify character voice traits for consistent personas
+      - Add natural dialogue markers (hesitations, reactions)
+      - Good for conversational AI, chatbots, and character voices
+      - Describe the interaction context for better tone matching
 
   - id: google-tts
     label: Google TTS
@@ -60,6 +96,15 @@ platforms:
       - speaking rate
       - pitch
 
+    instructions: |
+      Platform-Specific Guidance for GOOGLE TTS:
+      - Use SSML tags for fine control: <break>, <emphasis>, <prosody>
+      - Select voice type: WaveNet (natural) or Neural2 (latest quality)
+      - Specify speaking rate (0.25-4.0) and pitch (-20 to +20 semitones)
+      - Include language and locale codes for multilingual
+      - Add volume gain in dB for consistent levels
+      - Good for production-grade TTS with SSML control
+
   - id: playht
     label: PlayHT
     description: Ultra-realistic TTS, voice cloning
@@ -70,6 +115,17 @@ platforms:
       - voice cloning
       - PlayHT 2.0 turbo
 
+    instructions: |
+      Platform-Specific Guidance for PLAYHT:
+      - Select from ultra-realistic PlayHT 2.0 voices
+      - Include emotion control (happy, sad, angry, excited, calm)
+      - Specify speech speed and pacing
+      - Use voice cloning for custom voices (reference audio)
+      - Add emphasis markers for key words and phrases
+      - Good for podcasts, audiobooks, and content creation
+      - Specify output quality (draft for preview, high for production)
+      - Include pronunciation hints for proper nouns
+
   - id: kokoro
     label: Kokoro
     description: Open weights, fast expressive TTS
@@ -79,3 +135,13 @@ platforms:
       - emotional control
       - fast inference
       - local deployment
+
+    instructions: |
+      Platform-Specific Guidance for KOKORO (Open Weights):
+      - Select from built-in voice presets or fine-tuned voices
+      - Include emotional tone cues (cheerful, serious, warm, neutral)
+      - Runs locally — no API latency, full privacy
+      - Specify language and accent preferences
+      - Good for applications needing fast, offline TTS
+      - Works with Hugging Face, local Python, or ONNX runtime
+      - Add pacing and emphasis guidance for natural delivery

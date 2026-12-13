@@ -425,8 +425,8 @@ export function buildCandidates(args: {
   if (args.platformInstructions) {
     const body = args.platformInstructions.slice(0, 2000);
     candidates.push({
-      source: 'platform-custom',
-      label: 'Custom Platform Instructions',
+      source: 'platform-guidance',
+      label: 'Platform Guidance (from the platform pack)',
       body,
       tokens: approxTokens(body),
       baseUtility: 0.75,

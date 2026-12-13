@@ -15,6 +15,16 @@ platforms:
       - chain of thought
       - artifacts
 
+    instructions: |
+      Platform-Specific Guidance for CLAUDE (Anthropic):
+      - Use XML tags to structure complex prompts (<context>, <task>, <constraints>)
+      - Leverage long context window for large codebases
+      - Include chain-of-thought instructions for complex reasoning
+      - Use system prompts for persistent coding conventions
+      - Specify artifact output for standalone code blocks
+      - Good for architectural reasoning, refactoring, and code review
+      - Can handle entire files and multi-file contexts
+
   - id: chatgpt
     label: ChatGPT
     description: OpenAI, general coding
@@ -23,6 +33,16 @@ platforms:
       - code interpreter
       - function calling
       - markdown
+
+    instructions: |
+      Platform-Specific Guidance for CHATGPT (OpenAI):
+      - Use system prompts to set coding persona and conventions
+      - Leverage Code Interpreter for runnable code and data analysis
+      - Use markdown code blocks for clear formatting
+      - Include function calling schemas for structured output
+      - Specify step-by-step reasoning for complex algorithms
+      - Good for quick prototyping and explanations
+      - Can execute Python code in sandbox
 
   - id: cursor
     label: Cursor
@@ -33,6 +53,16 @@ platforms:
       - "@file references"
       - .cursorrules
 
+    instructions: |
+      Platform-Specific Guidance for CURSOR:
+      - Use @file references to point to specific codebase files
+      - Write prompts that assume codebase context is available
+      - Be specific about which files to edit and what changes to make
+      - Use .cursorrules for persistent project conventions
+      - Include inline edit instructions for targeted changes
+      - Good for multi-file refactoring and feature implementation
+      - Reference existing patterns in the codebase
+
   - id: copilot
     label: GitHub Copilot
     description: Inline completions
@@ -41,6 +71,16 @@ platforms:
       - comment-driven
       - context from open files
       - short prompts
+
+    instructions: |
+      Platform-Specific Guidance for GITHUB COPILOT:
+      - Use comments directly above code for inline suggestions
+      - Keep prompts short and contextual (Copilot uses surrounding code)
+      - Write descriptive function signatures and docstrings
+      - Use // TODO: comments for feature guidance
+      - Provide type annotations for better completions
+      - Good for line-by-line and function-level completions
+      - Context comes from open files - keep relevant files open
 
   - id: windsurf
     label: Windsurf
@@ -52,6 +92,16 @@ platforms:
       - natural language
       - rules files (.windsurfrules / .cursor/rules conventions)
 
+    instructions: |
+      Platform-Specific Guidance for WINDSURF (Codeium):
+      - Use natural language for cascade flow instructions
+      - Describe multi-file changes in a single prompt
+      - Leverage codebase-wide awareness for consistent changes
+      - Specify the scope of changes clearly
+      - Good for large refactors and cross-file edits
+      - Include the reasoning behind changes for better results
+      - Reference project structure and conventions
+
   - id: deepseek-coder
     label: DeepSeek Coder
     description: Open weights, top coding benchmarks
@@ -61,6 +111,17 @@ platforms:
       - fill-in-middle
       - code completion
       - local deployment
+
+    instructions: |
+      Platform-Specific Guidance for DEEPSEEK CODER (Open Weights):
+      - Top-tier coding benchmarks, especially for code generation
+      - Supports fill-in-the-middle (FIM) for inline completions
+      - Use system prompts to define coding conventions
+      - Open weights — runs locally via Ollama, vLLM, or llama.cpp
+      - Excellent at code completion, bug fixing, and generation
+      - Include language and framework context in prompts
+      - Good for privacy-sensitive codebases (fully local)
+      - Structure complex tasks with clear input/output specs
 
   - id: qwen-coder
     label: Qwen Coder
@@ -72,6 +133,16 @@ platforms:
       - multi-language
       - local deployment
 
+    instructions: |
+      Platform-Specific Guidance for QWEN CODER (Alibaba, Open Weights):
+      - Strong multi-language code generation
+      - Use system prompts for coding style and conventions
+      - Open weights — runs locally via Ollama or Transformers
+      - Good for code completion, translation between languages
+      - Include specific framework and version context
+      - Supports multiple programming languages well
+      - Structure prompts with clear task and constraint sections
+
   - id: codestral
     label: Codestral
     description: Mistral, fast code generation
@@ -82,6 +153,16 @@ platforms:
       - 32K context
       - local deployment
 
+    instructions: |
+      Platform-Specific Guidance for CODESTRAL (Mistral):
+      - Fast inference, optimized for code generation
+      - Supports fill-in-the-middle (FIM) for inline completions
+      - 32K context window for medium-sized codebases
+      - Open weights — runs locally via Ollama, vLLM, or Mistral API
+      - Good for rapid prototyping and code completion
+      - Use concise, focused prompts for best results
+      - Include language and framework context upfront
+
   - id: gemini-code
     label: Gemini
     description: Google, strong coding with long context
@@ -91,3 +172,13 @@ platforms:
       - multimodal
       - grounding
       - Google integration
+
+    instructions: |
+      Platform-Specific Guidance for GEMINI (Google, Code):
+      - Very long context window for large codebases
+      - Supports multimodal input (screenshots, diagrams + code)
+      - Use clear, structured prompts with sections
+      - Good for code review, refactoring, and architectural reasoning
+      - Include grounding instructions for accurate code references
+      - Specify output format (code blocks, explanations, or both)
+      - Can process entire repositories with long context

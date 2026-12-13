@@ -11,17 +11,24 @@
  *   node evals/dialect-benchmark/run.mjs
  *   LLM_API_URL=... LLM_API_KEY=... node evals/dialect-benchmark/run.mjs
  *
+ *   node evals/dialect-benchmark/run.mjs --roster 2026-10
+ *   node evals/dialect-benchmark/run.mjs --dry-run     # validate + plan, no calls
+ *
+ * Rosters are versioned files: evals/dialect-benchmark/roster-YYYY-MM.yaml.
+ * A run records the roster id so its results can always be traced back.
+ *
  * Env:
  *   LLM_API_URL     default http://localhost:11434/v1 (Ollama)
  *   LLM_API_KEY     Ollama cloud key
- *   BENCH_MODELS    comma-separated override of the roster
+ *   BENCH_ROSTER    roster id (same as --roster)
+ *   BENCH_MODELS    comma-separated tag filter within the roster
  *   BENCH_TIMEOUT_MS  per-call timeout (default 180000 — thinking models ramble)
  *   BENCH_BUDGET_USD  hard stop (default 10)
  *   BENCH_FILTER     run a single fact id
  */
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 
@@ -38,31 +45,114 @@ const FILTER = process.env.BENCH_FILTER || null;
 const GROUNDED = process.env.BENCH_GROUNDED === '1';
 
 // ---------------------------------------------------------------------------
-// The roster — newest Ollama Cloud models first (ollama.com/search?c=cloud&o=newest,
-// pulled 2026-10-05), with per-1M-token prices from ollama.com/pricing for the
-// live cost meter. Tag = the Ollama id actually passed to the API.
-const ROSTER = [
-  // model tag                  label               $in     $out  note
-  ['deepseek-v4.1-flash:cloud', 'DeepSeek V4.1 Flash', 0.15, 0.60, 'newest (3 wk) — tool-use specialist'],
-  ['glm-5.3-flash:cloud',       'GLM-5.3 Flash',      0.15, 0.50, 'newest — 18B-active multimodal'],
-  ['glm-5.3:cloud',             'GLM-5.3',            1.40, 4.40, 'Z.ai flagship'],
-  ['deepseek-v4-pro:cloud',     'DeepSeek V4 Pro',    0.66, 1.98, 'frontier MoE, 3 reasoning modes'],
-  ['kimi-k3:cloud',             'Kimi K3',            3.00, 15.00, 'Moonshot flagship (2.8T)'],
-  ['kimi-k2.7-code:cloud',      'Kimi K2.7 Code',     0.95, 4.00, 'coding agentic'],
-  ['minimax-m3:cloud',          'MiniMax M3',         0.60, 2.40, '1M ctx, native multimodal'],
-  ['gemma4:31b-cloud',          'Gemma 4 31B',        0.14, 0.40, 'frontier-at-size, newest weights (5 days)'],
-  ['nemotron-3-ultra:cloud',    'Nemotron 3 Ultra',   0.10, 3.00, 'NVIDIA reasoning'],
-  ['mistral-large-3:675b-cloud',  'Mistral Large 3',   0.50, 1.50, 'enterprise MoE'],
-  ['gpt-oss:120b-cloud',        'GPT-OSS 120B',       0.15, 0.60, 'OpenAI open weights — does it know its owner killed Sora?'],
-  ['glm-5.2:cloud',             'GLM-5.2',            1.40, 4.40, 'control: prev-gen Z.ai flagship'],
-  ['qwen3.5:397b-cloud',        'Qwen3.5 397B',       0.60, 3.60, 'control: prev-gen Qwen frontier'],
-];
+// Versioned roster loading. A roster is frozen evidence: never edit one after a
+// published run — add a new dated file instead. Validation is strict because a
+// silent typo would produce results mislabeled with the wrong model.
+const ROSTER_RE = /^roster-(\d{4}-\d{2})\.yaml$/;
+
+const argv = process.argv.slice(2);
+const argValue = (name) => {
+  const eq = argv.find(a => a.startsWith(`--${name}=`));
+  if (eq) return eq.slice(name.length + 3);
+  const i = argv.indexOf(`--${name}`);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
+const DRY_RUN = argv.includes('--dry-run');
+const ROSTER_ARG = argValue('roster') || process.env.BENCH_ROSTER || null;
+const MODEL_FILTER = (process.env.BENCH_MODELS || '').split(',').map(s => s.trim()).filter(Boolean);
+
+function die(msg) {
+  console.error(`roster: ${msg}`);
+  process.exit(2);
+}
+
+function listRosters() {
+  return readdirSync(HERE)
+    .map(f => ({ file: f, id: ROSTER_RE.exec(f)?.[1] }))
+    .filter(r => r.id)
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function loadRoster(selection) {
+  let file;
+  let id;
+  if (selection) {
+    if (selection.endsWith('.yaml')) {
+      file = selection.startsWith('/') ? selection : join(HERE, selection);
+      id = ROSTER_RE.exec(basename(file))?.[1] ?? basename(file, '.yaml');
+    } else {
+      const hit = listRosters().find(r => r.id === selection);
+      if (!hit) die(`unknown roster '${selection}'. Available: ${listRosters().map(r => r.id).join(', ') || '(none)'}`);
+      file = join(HERE, hit.file);
+      id = hit.id;
+    }
+  } else {
+    const all = listRosters();
+    if (!all.length) die('no roster-YYYY-MM.yaml files found');
+    const latest = all[all.length - 1];
+    file = join(HERE, latest.file);
+    id = latest.id;
+  }
+
+  let doc;
+  try {
+    doc = yaml.load(readFileSync(file, 'utf-8'));
+  } catch (err) {
+    die(`${file}: read or parse failed (${err.message})`);
+  }
+  if (!doc || typeof doc !== 'object') die(`${file}: expected a mapping`);
+  if (doc.id !== id) die(`${file}: id "${doc.id}" does not match filename id "${id}"`);
+  if (typeof doc.capturedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(doc.capturedAt)) {
+    die(`${file}: capturedAt must be YYYY-MM-DD`);
+  }
+  if (!Array.isArray(doc.models) || !doc.models.length) die(`${file}: models must be a non-empty array`);
+
+  const seen = new Set();
+  const models = doc.models.map((m, i) => {
+    const at = `${file}: models[${i}]`;
+    if (typeof m?.tag !== 'string' || !m.tag) die(`${at}.tag is required`);
+    if (typeof m?.label !== 'string' || !m.label) die(`${at}.label is required`);
+    if (seen.has(m.tag)) die(`${at}: duplicate tag "${m.tag}"`);
+    seen.add(m.tag);
+    for (const k of ['inPerM', 'outPerM']) {
+      if (typeof m[k] !== 'number' || !Number.isFinite(m[k]) || m[k] < 0) die(`${at}.${k} must be a non-negative number`);
+    }
+    if (m.status !== 'active' && m.status !== 'retired') die(`${at}.status must be active|retired`);
+    if (m.status === 'retired' && !/^\d{4}-\d{2}-\d{2}$/.test(m.retiredAt ?? '')) {
+      die(`${at}.retiredAt must be YYYY-MM-DD for a retired model`);
+    }
+    return { ...m, note: m.note ?? '' };
+  });
+
+  return { id, capturedAt: doc.capturedAt, source: doc.source ?? '', models, file };
+}
+
+const roster = loadRoster(ROSTER_ARG);
+const ROSTER = roster.models
+  .filter(m => !MODEL_FILTER.length || MODEL_FILTER.includes(m.tag))
+  .map(m => [m.tag, m.label, m.inPerM, m.outPerM, m.note]);
+if (!ROSTER.length) die(`no models selected (BENCH_MODELS=${MODEL_FILTER.join(',') || 'empty'})`);
 
 // ---------------------------------------------------------------------------
 const raw = readFileSync(join(HERE, 'facts.yaml'), 'utf-8');
 const doc = yaml.load(raw);
 const FACTS = doc.facts.filter(f => !FILTER || f.id === FILTER);
 if (!FACTS.length) { console.error('no facts to run'); process.exit(1); }
+
+if (DRY_RUN) {
+  console.log(`Dialect-currency benchmark — DRY RUN (no API calls)`);
+  console.log(`roster: ${roster.id} (${basename(roster.file)}) · captured ${roster.capturedAt} · ${roster.source}`);
+  console.log(`condition: ${GROUNDED ? 'grounded' : 'raw'} · facts: ${FACTS.length} · models: ${ROSTER.length} · calls: ${ROSTER.length * FACTS.length}\n`);
+  const statusByTag = new Map(roster.models.map(m => [m.tag, m.status]));
+  for (const [tag, label, pin, pout, note] of ROSTER) {
+    const status = statusByTag.get(tag) === 'retired' ? 'RETIRED' : 'active ';
+    console.log(`  ${status}  ${label.padEnd(22)} ${tag.padEnd(30)} $${pin}/$${pout} per M  ${note}`);
+  }
+  const retired = roster.models.filter(m => MODEL_FILTER.length ? MODEL_FILTER.includes(m.tag) : true).filter(m => m.status === 'retired');
+  if (retired.length) console.log(`\n  note: ${retired.length} retired model(s) stay in the roster for reproducibility; a live run will surface their 4xx.`);
+  console.log('\ndry run complete — nothing was called, nothing was written.');
+  process.exit(0);
+}
 
 // ---------------------------------------------------------------------------
 // Cost meter (input + output; thinking tokens bill as output).
@@ -201,14 +291,18 @@ async function main() {
   const outDir = join(HERE, 'out');
   if (!existsSync(outDir)) mkdirSync(outDir);
   const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
-  const outPath = join(outDir, `dialect-benchmark-${GROUNDED ? 'grounded' : 'raw'}-${stamp}.json`);
+  const outPath = join(outDir, `dialect-benchmark-${roster.id}-${GROUNDED ? 'grounded' : 'raw'}-${stamp}.json`);
   const summary = summarize(results);
   writeFileSync(outPath, JSON.stringify({
     ranAt: new Date().toISOString(),
     condition: GROUNDED ? 'grounded' : 'raw',
     api: API_URL,
     factsFile: 'facts.yaml',
-    roster: ROSTER.map(([tag, label, pin, pout, note]) => ({ tag, label, inPerM: pin, outPerM: pout, note })),
+    rosterId: roster.id,
+    rosterFile: basename(roster.file),
+    rosterCapturedAt: roster.capturedAt,
+    rosterSource: roster.source,
+    roster: roster.models.map(m => ({ tag: m.tag, label: m.label, inPerM: m.inPerM, outPerM: m.outPerM, status: m.status, retiredAt: m.retiredAt, note: m.note })),
     totalMs: Date.now() - t0,
     costUsd: Number(spent.toFixed(4)),
     summary,
@@ -226,7 +320,7 @@ async function main() {
   }
   console.log('='.repeat(70));
   console.log(`Total: ${results.length} calls · ${(summary.totalMs / 1000 / 60).toFixed(1)} min · $${spent.toFixed(3)}`);
-  console.log(`Full audit: ${outPath}`);
+  console.log(`Full audit: ${outPath} (roster ${roster.id})`);
 }
 
 function summarize(results) {

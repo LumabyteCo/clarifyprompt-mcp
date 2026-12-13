@@ -16,6 +16,7 @@ import type {
   Part,
 } from "@a2a-js/sdk";
 import { composePrompt } from "../engine/composition/compose.js";
+import { isTaskProfileId, TASK_PROFILE_IDS } from "../engine/optimization/tasks.js";
 import type { Category } from "../engine/config/categories.js";
 import type { ClarifyQuestion } from "../engine/clarification/clarify.js";
 
@@ -134,6 +135,19 @@ export class ClarifyPromptExecutor implements AgentExecutor {
       return;
     }
 
+    // Unknown task profile: fail loudly with the valid ids, matching the MCP
+    // tool layer. Silently ignoring a typo would hand the peer a compiled
+    // prompt that is missing the rules it asked for.
+    if (typeof params.task === "string" && !isTaskProfileId(params.task)) {
+      eventBus.publish(statusEvent(
+        "failed",
+        `Unknown task profile '${params.task}'. Available: ${TASK_PROFILE_IDS.join(", ")}. Omit 'task' for the default behavior.`,
+        true,
+      ));
+      eventBus.finished();
+      return;
+    }
+
     const ac = new AbortController();
     this.cancels.set(taskId, ac);
 
@@ -145,6 +159,7 @@ export class ClarifyPromptExecutor implements AgentExecutor {
         preClarify,
         platform: typeof params.platform === "string" ? params.platform : undefined,
         category: typeof params.category === "string" ? (params.category as Category) : undefined,
+        task: isTaskProfileId(params.task) ? params.task : undefined,
         postCritique: params.post_critique === true,
         autoRevise: params.auto_revise === true,
         maxIterations: typeof params.max_iterations === "number" ? params.max_iterations : undefined,

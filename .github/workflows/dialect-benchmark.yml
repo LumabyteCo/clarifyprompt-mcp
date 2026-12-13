@@ -1,0 +1,62 @@
+name: Dialect benchmark (manual)
+
+# Informative only. Never scheduled, never part of a release gate: a red run
+# here must not block publishing. Rosters are versioned; results record the id.
+on:
+  workflow_dispatch:
+    inputs:
+      roster:
+        description: Roster id (file evals/dialect-benchmark/roster-<id>.yaml)
+        required: true
+        default: '2026-10'
+      condition:
+        description: raw or grounded
+        required: true
+        default: raw
+        type: choice
+        options: [raw, grounded]
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: Dialect benchmark (informative)
+    runs-on: ubuntu-latest
+    env:
+      LLM_API_KEY: ${{ secrets.OLLAMA_API_KEY }}
+      LLM_API_URL: https://ollama.com/v1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: No API key configured
+        if: env.LLM_API_KEY == ''
+        run: |
+          echo "OLLAMA_API_KEY is not configured — benchmark skipped (it is never a release gate)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Plan (validate roster, no calls)
+        if: env.LLM_API_KEY != ''
+        run: npm run bench:plan -- --roster "${{ inputs.roster }}"
+
+      - name: Run benchmark
+        if: env.LLM_API_KEY != ''
+        env:
+          BENCH_GROUNDED: ${{ inputs.condition == 'grounded' && '1' || '0' }}
+        run: npm run bench:dialect -- --roster "${{ inputs.roster }}"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dialect-benchmark-${{ inputs.roster }}-${{ inputs.condition }}
+          path: evals/dialect-benchmark/out/*.json
+          if-no-files-found: warn
+          retention-days: 90

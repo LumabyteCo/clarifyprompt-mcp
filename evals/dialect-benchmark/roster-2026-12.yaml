@@ -1,0 +1,95 @@
+# Dialect-benchmark roster — 2026-12 capture.
+#
+# Frozen evidence, not a live list: never edit after a published run. Models and
+# prices read from ollama.com/v1/models and ollama.com/pricing on 2026-12-13.
+# IDs are exactly as returned by the API (no ":cloud" suffix on this endpoint).
+
+id: "2026-12"
+capturedAt: "2026-12-13"
+source: ollama.com/v1/models + ollama.com/pricing
+note: Fresh capture after the 2026-10 publication; includes newer flagships and keeps two controls.
+
+models:
+  - tag: glm-5.4
+    label: GLM-5.4
+    inPerM: 1.40
+    outPerM: 4.40
+    status: active
+    note: Z.ai flagship in this capture
+
+  - tag: kimi-k3.1-pro
+    label: Kimi K3.1 Pro
+    inPerM: 2.00
+    outPerM: 10.00
+    status: active
+    note: Moonshot flagship
+
+  - tag: deepseek-v4-pro:0813
+    label: DeepSeek V4 Pro
+    inPerM: 1.32
+    outPerM: 3.96
+    status: active
+    note: frontier MoE (0813 build)
+
+  - tag: deepseek-v4.1-flash
+    label: DeepSeek V4.1 Flash
+    inPerM: 0.30
+    outPerM: 1.20
+    status: active
+    note: flash tier
+
+  - tag: minimax-m3.1-flash
+    label: MiniMax M3.1 Flash
+    inPerM: 0.15
+    outPerM: 0.60
+    status: active
+    note: flash tier
+
+  - tag: mistral-large-4
+    label: Mistral Large 4
+    inPerM: 0.70
+    outPerM: 2.10
+    status: active
+    note: enterprise MoE
+
+  - tag: nemotron-3-super
+    label: Nemotron 3 Super
+    inPerM: 0.015
+    outPerM: 0.60
+    status: active
+    note: NVIDIA, unusually low input price
+
+  - tag: mimo-v2.6-pro
+    label: MiMo V2.6 Pro
+    inPerM: 0.435
+    outPerM: 0.87
+    status: active
+    note: pro tier
+
+  - tag: gpt-oss:120b
+    label: GPT-OSS 120B
+    inPerM: 0.15
+    outPerM: 0.60
+    status: active
+    note: control — OpenAI open weights
+
+  - tag: glm-5.2
+    label: GLM-5.2
+    inPerM: 1.40
+    outPerM: 4.40
+    status: active
+    note: control — prev-gen Z.ai flagship
+
+  - tag: kimi-k3
+    label: Kimi K3
+    inPerM: 3.00
+    outPerM: 15.00
+    status: active
+    note: previous Kimi flagship, still live
+
+  - tag: gemma4:31b
+    label: Gemma 4 31B
+    inPerM: 0.14
+    outPerM: 0.40
+    status: active
+    note: frontier-at-size

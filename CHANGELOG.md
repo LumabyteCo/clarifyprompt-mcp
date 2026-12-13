@@ -4,6 +4,69 @@ All notable changes to **ClarifyPrompt MCP** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.18.0] — 2026-12-13
+
+**Phases 0, 1, and 4 of the expansion roadmap — pack consistency, task profiles, and currency maintenance.** Phase 3 is deliberately deferred. Additive: no tool removed or renamed; the one new tool is `list_tasks`.
+
+### Added
+
+- **`task` profiles (Phase 1 of the expansion roadmap).** `optimize_prompt`, `ground_prompt`, and `compose_prompt` accept an optional `task` that shapes *what the compiled prompt must instruct*, independent of platform dialect: `vector-illustration` (SVG), `ocr-extraction`, `transcription`, `grounded-answer` (RAG answering + citations), `retrieval-query-rewrite`, `agent-instructions`, and `3d-asset` (added as the Phase 2 pilot's control arm, kept because it measurably works on its own). Plus **`list_tasks`** (24 tools) for discovery.
+  - **Explicit-only.** Nothing is auto-inferred; omitting `task` leaves the system prompt byte-identical to pre-Phase-1 behavior. An unknown id returns `isError` with the available ids instead of being silently ignored.
+  - **Survives compact shaping.** The block is appended after shape-based trimming, next to the intent overlay, so 7–8B local models — whose category/platform sections are intentionally dropped — still receive the task rules.
+  - **Wired through every path:** MCP tools, the engine (`result.task`), `ground_prompt`, the compose pipeline (including auto-revise iterations), and A2A JSON bodies — where an unknown id produces a **failed task naming the valid ids** rather than being silently ignored.
+  - **`npm run test:tasks`** — deterministic registry/rendering/compact-survival checks, wire-level schema + `list_tasks` + unknown-id rejection, and a live compose assertion that the engine echoes the applied task. Added to `test:all`. Four eval fixtures (3 positive profiles + a negative proving no inference).
+  - **A2A card** advertises task profiles in the skill description.
+- **`list_platforms` reports currency** with additive fields: `verified_at`, `verification` (`verified` | `review-due` | `unverified`), `verification_age_days`, `review_due`, `review_window_days`, and `sources`. `review-due` is a maintenance signal, not a claim that the entry is wrong; the window defaults to 180 days and is configurable with `CLARIFYPROMPT_REVIEW_DUE_DAYS`.
+- **Generated fallback snapshot** (`src/engine/config/platformFallback.generated.ts` + `scripts/gen-platform-fallback.mjs`), replacing the hand-maintained TypeScript fallback arrays. The old table duplicated every platform and drifted from the packs; the snapshot is generated from `packs/platforms/*.yaml`, so a broken or missing pack directory still boots with current facts. `npm run gen:packs` writes it, `npm run check:packs` fails when stale, and `npm run build` regenerates it.
+- **`npm run test:packs`** — a deterministic battery: snapshot freshness, string-only `syntaxHints`, metadata round-trip through loader/registry/`list_platforms`/resource, the three currency states (including impossible dates like `2026-02-31`), category flag survival, default-platform resolution, fallback resilience, and strategy-vs-pack drift guards. Added to `test:all`.
+- **Higgsfield strategy guidance** for image and video (it has shipped in the packs since 1.6.1 with no strategy block, so only its syntax hints reached the model). Now part of the pack migration above.
+- `CLARIFYPROMPT_REVIEW_DUE_DAYS` — review window override for the currency signal.
+- **Versioned dialect-benchmark roster (Phase 4 / P4-3).** The model list moved out of `run.mjs` into `evals/dialect-benchmark/roster-2026-10.yaml` — the frozen roster behind the published RAW/GROUNDED results (13 models, prices, notes, and the `qwen3.5:397b-cloud` control marked retired 2026-09-25). Rosers are evidence: **never edit a published one**; add a new dated file.
+  - `--roster <id|path>` / `BENCH_ROSTER`, `--dry-run` (validates and prints the full matrix with **no network and no writes**), and `BENCH_MODELS` as a tag filter within the roster.
+  - Validation is strict and fails with exit 2 before any call: missing/duplicate tags, non-numeric or negative prices, unknown status, retired without `retiredAt`, malformed `capturedAt`, id/filename mismatch, invalid YAML.
+  - Every result records `rosterId`, `rosterFile`, `rosterCapturedAt`, `rosterSource`, and per-model `status`, and the output filename carries the roster id — a result can always be traced to the exact models and prices.
+  - **Informative only:** the benchmark is manual (`workflow_dispatch`), never scheduled, and not referenced by CI or the publish path. A test asserts that non-coupling.
+  - **`npm run test:bench`** — deterministic: frozen-roster integrity, dry-run writes nothing, selection forms, eight bad-roster refusals, traceability fields, and the no-release-coupling guard. Added to `test:all`.
+- **Currency review automation (Phase 4 / P4-1) — report-only.** `npm run currency:report` builds an inventory from the packs: review-due entries, unverified entries, entries with no fetchable URL, and — with `--fetch` — sources whose page hash moved or became unreachable. It writes `evals/currency/report-YYYY-MM-DD.md` + `latest.json` and **never edits a pack**; a human updates facts and `verifiedAt` together in a reviewed PR. `evals/currency/snapshots.json` is committed; `npm run currency:snapshot` re-captures it and refuses when any source is down, so a stale hash is never presented as a fresh capture.
+  - New optional pack field **`sourceUrl`** (explicit `http(s)` only). Bare `source` domains are never guessed into URLs — fetching marketing roots would produce noise and false confidence. Seeded for the entries whose docs were reachable in this pass (Midjourney, OpenAI image, Imagen/Nano Banana, Z.ai, ElevenLabs, Runway).
+  - Fetching reuses the hardened public-URL path (`security/safeFetch.ts`): public addresses only, redirect cap, 5 MB cap, timeout. Page text is hashed, never followed as instructions.
+  - **`npm run test:currency`** — deterministic battery: inventory classification and window override, normalization/change detection (unchanged/changed/new/unreachable, shared-URL dedupe), snapshot merge refusing failed captures, report sections + policy, CLI writes outside packs and leaves every pack byte-identical, and the opt-in `--fail-on=review` gate. Added to `test:all`.
+  - **Scheduled CI job** (`.github/workflows/currency.yml`, Mondays 06:00 UTC): runs `currency:check`, uploads the report artifact even on failure, writes the job summary. A red run is the notification.
+  - Fix folded in: `platformCurrency()` now accepts an explicit review window instead of always reading the env default — caught by the report battery, which needed a synthetic window to test classification.
+- **`3d-asset` task profile (Phase 2 pilot result).** A 3D brief: artifact and use, real-world scale and origin, topology and face budget, material maps and texture resolution, pose/rig readiness, export formats, print manifoldness. Available from `image`, `chat`, and `code` — useful even when the eventual platform is Meshy, Tripo, or Rodin.
+- **`packs/meshy-tripo-3d-brief.md`** — verified Meshy API v2 and Tripo v3 facts (models, prompt limits, topology/polycount controls, PBR options, export/quad behaviour, retirements) as a loadable knowledge pack. Facts dated 2026-12-13; re-check before reuse.
+
+### Removed — a recorded negative result
+
+- **The `3d-generation` category did not survive its pilot.** It was prototyped end-to-end (strategy + Meshy/Tripo pack + registry) and benchmarked against `image + task: 3d-asset` on four prompts, three arms, same model. Pre-registered rule: keep only if the category lifted the mean by ≥0.15 with no regressions. Result: **+0.083, no regressions, one case improved, one worse** — the task profile was doing the work. The category, strategy, and platform pack were removed; `3d-asset` and the knowledge pack were kept. Harness, raw outputs, and decision record: [`evals/3d-pilot/DECISION.md`](./evals/3d-pilot/DECISION.md).
+  - An earlier rubric saturated at 1.0 on 6/9 cells; the instrument was upgraded to demand 3D-brief completeness (topology, texture resolution, origin/scale, map lists, plus a deliberately vague prompt) and re-run with fresh generations, not rescored.
+
+### Changed
+
+- **Vendor guidance now lives in the platform packs, not in strategy code (P0-7).** All 63 per-platform guidance blocks moved out of `src/engine/optimization/strategies/*.ts` into `packs/platforms/*.yaml` as `instructions`, migrated mechanically from the compiled strategies and verified by round-trip (63/63 identical). Strategies now carry only category-level principles plus a general fallback for platforms with no pack guidance. A version fact can no longer exist in two places, so Imagen-style drift becomes structurally impossible rather than test-detectable. `test:packs` C1 fails if any `Platform-Specific Guidance for …` block reappears in a strategy file.
+- **The grounding source `platform-custom` is now `platform-guidance`** (label: "Platform Guidance (from the platform pack)"). Before P0-7 only user-registered platforms carried instructions; built-ins do now, so the old id was misleading. Side benefit: compact-shaped 7–8B models — whose system prompt intentionally trims platform guidance — receive it through the grounding context instead of losing it entirely.
+
+### Fixed
+
+- **Three platform syntax hints were silently dropped at load.** Unquoted YAML values containing `: ` (`reasoning models: …` in `chat.yaml`, `tiers: …` in `video.yaml`, `voice settings: …` in `voice.yaml`) parsed as mappings; the loader's string filter discarded them. They are now quoted, and the generator/test reject non-string hints so this cannot recur.
+- **Stale vendor facts in strategy prompts:** image guidance said **"Google Imagen 3"** (packs say Imagen 4 / 4 Ultra) and chat guidance said **"Zhipu AI, ChatGLM"** (packs say Z.ai). Both now match the packs.
+- Platform-count claims corrected (63 across README, tool description, and package metadata); the README no longer claims *every* built-in entry was fact-verified — 23 carry `verifiedAt`, the rest are honestly reported as `unverified`.
+
+### Documentation
+
+- `packs/platforms/README.md` documents the full schema (`verifiedAt`, `source`, `sources`, `instructions`, `instructionsFile`), the three currency states, the **never back-fill a date** rule, and the generated-snapshot workflow.
+- README documents the task profiles with a per-profile table, adds `list_tasks`, and refreshes the tool count (23 → 24). The eval harness gained a `task` assertion (compose reads it from `optimization.task`).
+
+### Security
+
+- **`@modelcontextprotocol/sdk` 1.29.0 → 1.32.2** — clears six advisories that landed since 1.17.0, including experimental-task session binding, unbounded HTTP bodies/batches, bearer tokens accepted across services, and OAuth cross-origin redirects. ClarifyPrompt already capped request bodies and enforced its own token, but the vulnerable code is now out of the tree.
+- **`zod` 3.25.76 → 4.6.7** — clears GHSA-mrhx-c7xc-m3w5 (memory exhaustion validating oversized constrained collections). The SDK declares `zod ^3.25 || ^4.0`; the full battery passes on 4.
+- `npm audit --omit=dev` → **0 vulnerabilities** (was 11: 3 moderate, 6 high, 2 critical). All 5 `sqlite-vec` platform binaries remain in the lockfile; `better-sqlite3` is unchanged at 12.10.0.
+
+### Compatibility
+
+No MCP tool removed or renamed; every new field is additive and optional, and `list_tasks` is the only new tool (24 total). `list_platforms` text content is still a bare array (structuredContent still wraps it), verified byte-identical by `test:packs` and `test:wire`. Passing no `task` produces the same system prompt as pre-Phase-1, checked in `test:tasks` B1 and fixture 38.
+
 ## [1.17.0] — 2026-12-05
 
 Minor — **security release for the HTTP transports. Upgrade now if you run `CLARIFYPROMPT_TRANSPORT=streamable-http` or `a2a`.** stdio users are not affected by the main issue; the `list_traces` fix below applies to them too.
