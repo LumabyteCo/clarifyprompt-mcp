@@ -1,0 +1,90 @@
+name: npm stage (manual)
+
+# npm 11 can STAGE a publish (deferring 2FA), leaving the version absent from
+# the registry until a maintainer approves it. This workflow lists staged
+# versions and approves one, using the same NPM_TOKEN the publish job uses.
+#
+#   gh workflow run npm-stage.yml -f action=list
+#   gh workflow run npm-stage.yml -f action=approve -f stage_id=<id>
+#
+# Manual only: it can publish a staged version, so it must never run on push.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: list staged versions, or approve one
+        required: true
+        default: list
+        type: choice
+        options: [list, approve]
+      stage_id:
+        description: Stage id to approve (required when action=approve)
+        required: false
+        default: ''
+      version:
+        description: Version to confirm on the registry after approval
+        required: false
+        default: '1.18.0'
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    name: npm stage ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Require token
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN secret is not configured."
+            exit 1
+          fi
+
+      - name: List staged versions
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm stage list clarifyprompt-mcp
+
+      - name: View staged version
+        if: inputs.action == 'approve'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          STAGE_ID: ${{ inputs.stage_id }}
+        run: |
+          if [ -z "$STAGE_ID" ]; then
+            echo "::error::stage_id is required when action=approve (see the list above)."
+            exit 1
+          fi
+          npm stage view "$STAGE_ID"
+
+      - name: Approve staged version
+        if: inputs.action == 'approve'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          STAGE_ID: ${{ inputs.stage_id }}
+        run: npm stage approve "$STAGE_ID"
+
+      - name: Confirm on the registry
+        if: inputs.action == 'approve'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS "https://registry.npmjs.org/clarifyprompt-mcp/$VERSION" >/dev/null 2>&1; then
+              echo "clarifyprompt-mcp@$VERSION is live on the registry."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Approval reported success but $VERSION is not visible after 2 minutes."
+          exit 1
