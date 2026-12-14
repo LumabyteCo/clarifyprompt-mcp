@@ -41,6 +41,12 @@ jobs:
           node-version: 22
           registry-url: 'https://registry.npmjs.org'
 
+      # Node 22 ships npm 10, which predates `npm stage`. Approval needs npm 11.
+      - name: Use npm 11
+        run: |
+          npm install -g npm@11 --no-fund --no-audit
+          npm --version
+
       - name: Require token
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
