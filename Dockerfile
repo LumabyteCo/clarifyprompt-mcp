@@ -17,6 +17,9 @@ RUN npm ci
 COPY tsconfig.json ./
 COPY src/ ./src/
 COPY scripts/ ./scripts/
+# `npm run build` regenerates the platform fallback snapshot from the YAML
+# packs, so the packs must exist in the builder stage too (not just runtime).
+COPY packs/ ./packs/
 RUN npm run build
 
 FROM node:22-slim
