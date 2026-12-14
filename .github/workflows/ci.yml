@@ -255,6 +255,13 @@ jobs:
             echo "  3. Re-run this workflow"
             exit 0
           fi
+          VERSION="$(node -p "require('./package.json').version")"
+          # Idempotent: npm can stage a publish and take minutes to expose it.
+          # A re-run must not fail with 409 over a version that is already live.
+          if npm view "clarifyprompt-mcp@$VERSION" version >/dev/null 2>&1; then
+            echo "clarifyprompt-mcp@$VERSION is already on the registry — skipping publish."
+            exit 0
+          fi
           npm publish --provenance --access public
 
   # ---------------------------------------------------------------------------
