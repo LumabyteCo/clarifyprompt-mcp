@@ -248,6 +248,61 @@ sep('B1. list_platforms + resource expose currency metadata (stdio)');
   }
 }
 
+sep('B2. resources/list survives missing native bindings (Glama-style)');
+{
+  // Simulate better-sqlite3 failing to load, without touching the real home or
+  // node_modules: a --require hook throws only for that module.
+  const hook = path.join(os.tmpdir(), 'clarify-no-sqlite.cjs');
+  await fs.writeFile(hook, `
+    const Module = require('module');
+    const load = Module._load;
+    Module._load = function (request, ...rest) {
+      if (request === 'better-sqlite3') throw new Error('Could not locate the bindings file (simulated)');
+      return load.call(this, request, ...rest);
+    };
+  `);
+  const home = path.join(os.tmpdir(), 'clarify-degraded-home');
+  await fs.rm(home, { recursive: true, force: true });
+
+  const SERVER = `${DIST}/index.js`;
+  const server = spawn(process.execPath, ['--require', hook, SERVER], {
+    env: { ...process.env, CLARIFYPROMPT_HOME: home, CLARIFYPROMPT_TRACE: 'off' },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let nextId = 1; const pending = new Map(); let buf = ''; let err = '';
+  server.stdout.on('data', (chunk) => {
+    buf += chunk; let idx;
+    while ((idx = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, idx).trim(); buf = buf.slice(idx + 1);
+      if (!line) continue;
+      try { const m = JSON.parse(line); if (m.id && pending.has(m.id)) { const { resolve, reject } = pending.get(m.id); pending.delete(m.id); m.error ? reject(new Error(JSON.stringify(m.error))) : resolve(m.result); } } catch {}
+    }
+  });
+  server.stderr.on('data', d => { err += d; });
+  const rpc = (method, params) => new Promise((resolve, reject) => {
+    const id = nextId++; pending.set(id, { resolve, reject });
+    server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    setTimeout(() => { if (pending.has(id)) { pending.delete(id); reject(new Error(`timeout: ${method}`)); } }, 15_000);
+  });
+  try {
+    await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'degraded-test', version: '0' } });
+    await rpc('notifications/initialized', {}).catch(() => {});
+    const list = await rpc('resources/list', {});
+    const uris = (list.resources || []).map(r => r.uri);
+    check(uris.some(u => u.startsWith('clarifyprompt://platforms/')), 'platform resources still enumerate');
+    check(uris.includes('clarifyprompt://memory/facts/user'), 'memory scope still advertised');
+    check(!/Could not locate the bindings file/.test(err), 'no native-binding crash leaks to stderr');
+  } catch (e) {
+    bad('resources/list without sqlite bindings', e.message);
+  } finally {
+    server.kill('SIGTERM');
+    await new Promise(r => setTimeout(r, 150));
+    if (!server.killed) server.kill('SIGKILL');
+    await fs.rm(home, { recursive: true, force: true }).catch(() => {});
+    await fs.rm(hook, { force: true }).catch(() => {});
+  }
+}
+
 // --- Part C: single-source drift guards --------------------------------------
 
 sep('C1. strategies no longer own vendor facts (P0-7)');

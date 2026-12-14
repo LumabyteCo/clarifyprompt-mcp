@@ -1357,6 +1357,20 @@ server.registerTool(
 
 const CAT_IDS = CATEGORIES.map(c => c.id);
 
+/**
+ * Memory is optional. A host that builds without native bindings (pnpm with
+ * lifecycle scripts disabled, a stripped image, an unsupported platform) must
+ * still be able to inspect MCP capabilities. Resource enumeration degrades to
+ * empty rather than failing the whole resources/list with -32603.
+ */
+function safeMemoryStore(): ReturnType<typeof getMemoryStore> | null {
+  try {
+    return getMemoryStore();
+  } catch {
+    return null;
+  }
+}
+
 function jsonResource(uri: URL | string, payload: unknown) {
   return {
     contents: [{
@@ -1490,8 +1504,8 @@ server.registerResource(
   "pack",
   new ResourceTemplate("clarifyprompt://packs/{id}", {
     list: async () => {
-      const store = getMemoryStore();
-      if (!store.isHealthy()) return { resources: [] };
+      const store = safeMemoryStore();
+      if (!store || !store.isHealthy()) return { resources: [] };
       return {
         resources: store.listPacks().map(p => ({
           uri: `clarifyprompt://packs/${p.id}`,
@@ -1503,16 +1517,16 @@ server.registerResource(
     },
     complete: {
       id: (value) => {
-        const store = getMemoryStore();
-        if (!store.isHealthy()) return [];
+        const store = safeMemoryStore();
+        if (!store || !store.isHealthy()) return [];
         return byPrefix(store.listPacks().map(p => String(p.id)), value);
       },
     },
   }),
   { title: "Knowledge pack", description: "One loaded knowledge pack's metadata (name, version, scope, source, chunk/load info)", mimeType: "application/json" },
   async (uri, variables) => {
-    const store = getMemoryStore();
-    if (!store.isHealthy()) return jsonResource(uri, { error: "memory store not healthy" });
+    const store = safeMemoryStore();
+    if (!store || !store.isHealthy()) return jsonResource(uri, { error: "memory store unavailable (native sqlite bindings missing or DB unhealthy)" });
     const id = Number(v(variables.id));
     const pack = store.listPacks().find(p => p.id === id);
     if (!pack) return jsonResource(uri, { error: `pack ${id} not found` });
@@ -1531,9 +1545,9 @@ server.registerResource(
     list: async () => {
       // Scopes aren't cheaply enumerable; surface the always-present 'user'
       // scope plus any scopes that currently own a loaded pack.
-      const store = getMemoryStore();
+      const store = safeMemoryStore();
       const scopes = new Set<string>(["user"]);
-      if (store.isHealthy()) for (const p of store.listPacks()) scopes.add(p.scope);
+      if (store?.isHealthy()) for (const p of store.listPacks()) scopes.add(p.scope);
       return {
         resources: [...scopes].map(s => ({
           uri: `clarifyprompt://memory/facts/${s}`,
@@ -1545,17 +1559,17 @@ server.registerResource(
     },
     complete: {
       scope: (value) => {
-        const store = getMemoryStore();
+        const store = safeMemoryStore();
         const scopes = new Set<string>(["user", "session"]);
-        if (store.isHealthy()) for (const p of store.listPacks()) scopes.add(p.scope);
+        if (store?.isHealthy()) for (const p of store.listPacks()) scopes.add(p.scope);
         return byPrefix([...scopes], value);
       },
     },
   }),
   { title: "Memory facts", description: "Live (non-invalidated) remembered facts under a memory scope, most-recently-observed first", mimeType: "application/json" },
   async (uri, variables) => {
-    const store = getMemoryStore();
-    if (!store.isHealthy()) return jsonResource(uri, { error: "memory store not healthy" });
+    const store = safeMemoryStore();
+    if (!store || !store.isHealthy()) return jsonResource(uri, { error: "memory store unavailable (native sqlite bindings missing or DB unhealthy)" });
     const scope = v(variables.scope);
     const facts = store.listLiveFacts(scope, undefined, 100);
     return jsonResource(uri, {
