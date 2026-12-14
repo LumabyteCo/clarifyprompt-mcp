@@ -15,7 +15,7 @@ Send a raw prompt. ClarifyPrompt gathers the right context, resolves what you're
 >
 > **New in 1.17.0:** **security release for the HTTP transports — upgrade now if you serve over `streamable-http` or `a2a`.** Those servers had no login and no check on where requests came from, so a web page you visited (or, on `0.0.0.0`, anyone on your network) could call every tool. They now reject requests addressed to unknown host names, support a bearer token (`CLARIFYPROMPT_HTTP_TOKEN`, required off-loopback), only read files under `CLARIFYPROMPT_ALLOWED_ROOTS`, and only fetch pack URLs from public addresses. stdio, the default, was not affected. See [Serving over HTTP](#serving-over-http-streamable-http--a2a) and [CHANGELOG.md](./CHANGELOG.md).
 >
-> **New in 1.16.0:** **the platform-currency release.** Every built-in pack fact-verified against current vendor docs (2026-10-05) — Midjourney V8.x, Runway Gen-4.5, Veo 3.1, Kling 3.0/Omni, Pika 2.2, Suno v6, ElevenLabs v3, gpt-4o-mini-tts, GPT Image 2 — each entry now carries a `verifiedAt` date. **Sora retired everywhere** (OpenAI shut the Videos API 2026-09-24, no replacement); new platforms: Seedance, ElevenLabs Music v2.5, Lyria 3.5. Plus the **dialect-currency benchmark**: 12 of the newest Ollama Cloud models asked to write platform prompts unprompted — 12/13 emit stale Midjourney flags, 12/12 write fluent prompts for dead Sora, zero hedge. Grounded mode re-runs the same asks with the pack facts injected and the scores flip. See [the benchmark](./evals/dialect-benchmark/RESULTS.md) and [CHANGELOG.md](./CHANGELOG.md).
+> **New in 1.16.0:** **the platform-currency release.** Built-in platform facts re-checked against current vendor docs (2026-10-05) — Midjourney V8.x, Runway Gen-4.5, Veo 3.1, Kling 3.0/Omni, Pika 2.2, Suno v6, ElevenLabs v3, gpt-4o-mini-tts, GPT Image 2 — with `verifiedAt` recorded on the entries confirmed in that pass (23 of 63 as of 1.18.0; the rest report as `unverified` instead of assuming currency). **Sora retired everywhere** (OpenAI shut the Videos API 2026-09-24, no replacement); new platforms: Seedance, ElevenLabs Music v2.5, Lyria 3.5. Plus the **dialect-currency benchmark**: 12 of the newest Ollama Cloud models asked to write platform prompts unprompted — 12/13 emit stale Midjourney flags, 12/12 write fluent prompts for dead Sora, zero hedge. Grounded mode re-runs the same asks with the pack facts injected and the scores flip. See [the benchmark](./evals/dialect-benchmark/RESULTS.md) and [CHANGELOG.md](./CHANGELOG.md).
 >
 > **New in 1.15.0:** **Nano Banana** (Google Gemini 2.5 Flash Image) is now a **built-in image platform** — `optimize_prompt(platform: "nano-banana")` compiles image prompts in its native style (natural-language scene direction, photographic terms, edit-preserving-identity phrasing, in-image text). Plus **latest-model compatibility across every provider**: `claude-sonnet-5`, `gpt-5`/o-series, and Gemini reject `temperature` and/or `max_tokens`; the client now sends the right parameters (proactively for known reasoning ids, and learns the rest from a `400`). Verified live against Anthropic, OpenAI, Gemini, and Ollama Cloud. See [CHANGELOG.md](./CHANGELOG.md).
 >
@@ -163,7 +163,7 @@ If you ran an HTTP server before this release, check `$CLARIFYPROMPT_HOME/config
 - **Revise…** — type what should change; the panel sends it back into the chat so the model re-composes.
 - **Clarification-aware** — when the pre-clarify stage stops the chain with questions, the panel renders them (with suggested answers) instead of a diff.
 
-Zero-risk rollout: the panel is one self-contained HTML resource (`ui://clarifyprompt/compose-panel.html`, inline CSS/JS — the extension sandbox blocks external requests) linked from `compose_prompt`'s `_meta.ui`. Hosts without the extension ignore it entirely; the text + `structuredContent` output is byte-identical. Runs on the existing SDK ^1.29 floor. New deterministic `npm run test:apps` battery locks the wiring.
+Zero-risk rollout: the panel is one self-contained HTML resource (`ui://clarifyprompt/compose-panel.html`, inline CSS/JS — the extension sandbox blocks external requests) linked from `compose_prompt`'s `_meta.ui`. Hosts without the extension ignore it entirely; the text + `structuredContent` output is byte-identical. Runs on the SDK 1.x floor (no SDK 2.0 required). New deterministic `npm run test:apps` battery locks the wiring.
 
 Also new: the eval harness gained a **`max_reading_grade`** check — a deterministic Flesch–Kincaid ceiling that locks 1.13.0's plain-language behavior as a measurable gate (formal-register slop scores ~20+; plain rewrites ~3–6).
 
@@ -827,7 +827,7 @@ Returns `{ optimization: { id, sessionId, originalPrompt, platform, … }, final
 
 ### Targeting a platform
 
-`platform:` (on `optimize_prompt` or `compose_prompt`) selects a platform's tuning — e.g. `midjourney`, `dall-e`, `veo`, `suno`, `claude`, `chatgpt`, `cursor` (61 built-in, `verifiedAt`-dated, + any you register). For chat, the platforms **are** the models (`claude`, `chatgpt`, `gemini`, `llama`, `deepseek`, …). **Text categories** (`chat`/`document`/`code`) produce portable, platform-neutral output when you *omit* `platform` — name one to opt into that platform's specific idioms.
+`platform:` (on `optimize_prompt` or `compose_prompt`) selects a platform's tuning — e.g. `midjourney`, `dall-e`, `veo`, `suno`, `claude`, `chatgpt`, `cursor` (63 built-in, `verifiedAt`-dated, + any you register). For chat, the platforms **are** the models (`claude`, `chatgpt`, `gemini`, `llama`, `deepseek`, …). **Text categories** (`chat`/`document`/`code`) produce portable, platform-neutral output when you *omit* `platform` — name one to opt into that platform's specific idioms.
 
 ### Per-stage models (e.g. a stronger model as the critic)
 
@@ -848,7 +848,7 @@ compose_prompt({
 
 In hosts that support the `io.modelcontextprotocol/ui` extension — Claude Desktop, Cursor, VS Code, … — `compose_prompt` renders a live panel next to the result: your original prompt, the optimized output (with a *show changes* diff toggle), a `for <platform>` / `general purpose` badge, the six critique score bars, and **Accept** / **Revise** actions. Accept records the outcome via `save_outcome` (feeding the few-shot memory loop); Revise sends your feedback back into the chat. Hosts without the extension are unaffected — they get the same text + `structuredContent` result and no panel.
 
-## Supported Platforms (61 built-in, verifiedAt-dated, unlimited custom)
+## Supported Platforms (63 built-in, verifiedAt-dated, unlimited custom)
 
 | Category | Platforms | Default |
 |----------|-----------|---------|
@@ -859,6 +859,8 @@ In hosts that support the `io.modelcontextprotocol/ui` extension — Claude Desk
 | **Document** (8) | Claude, ChatGPT, Gemini, Jasper, Copy.ai, Notion AI, Grammarly, Writesonic | Claude |
 | **Voice** (7) | ElevenLabs (v3), OpenAI TTS (gpt-4o-mini-tts), Fish Audio, Sesame, Google TTS, PlayHT, Kokoro | ElevenLabs |
 | **Music** (6) | Suno (v6), Udio, ElevenLabs Music (v2.5), Google Lyria (3.5), Stable Audio, MusicGen | Suno |
+
+There is deliberately **no 3D category**. A 2026-12 pilot prototyped one and benchmarked it against `image + task: 3d-asset`; the category lifted compiled-prompt quality by less than the pre-registered threshold, so it was removed and the **`3d-asset` task profile** kept (usable from `image`, `chat`, and `code`). The pilot, its rubric, and the negative result are in [`evals/3d-pilot/DECISION.md`](./evals/3d-pilot/DECISION.md) and the [CHANGELOG](./CHANGELOG.md).
 
 ## Tools
 
@@ -893,6 +895,7 @@ Three calling modes:
 | `category` | No | `chat`, `image`, `video`, `voice`, `music`, `code`, `document`. Auto-detected when omitted. |
 | `platform` | No | Platform ID (e.g. `midjourney`, `dall-e`, `veo`, `claude`). Uses category default when omitted. |
 | `mode` | No | Output style: `concise`, `detailed`, `structured`, `step-by-step`, `bullet-points`, `technical`, `simple`. Default: `detailed`. |
+| `task` | No | Optional task profile that shapes *what* the rewrite must instruct: `vector-illustration`, `3d-asset`, `ocr-extraction`, `transcription`, `grounded-answer`, `retrieval-query-rewrite`, `agent-instructions`. Explicit-only; see `list_tasks`. |
 | `enrich_context` | No | Set `true` to use web search for context enrichment. Default: `false`. |
 | `session_id` | No | Stitches related optimizations together so session memory can bias subsequent calls. Auto-generated when omitted. |
 | `file_path` | No | Active file path — infers language and shapes platform hints. |
@@ -1609,6 +1612,9 @@ clarifyprompt-mcp/
       config/
         categories.ts                  CategoryConfig type + CATEGORIES const (loaded from YAML in 1.5.0)
         platformLoader.ts              (1.5.0) YAML pack loader — reads packs/platforms/*.yaml at boot
+        platformFallback.generated.ts  generated snapshot of the packs (never edit by hand)
+        currency.ts                    verifiedAt window + verified/review-due/unverified states
+        currencyReport.ts              (1.18.0) inventory + source-change detection for the review job
         paths.ts                       Unified $CLARIFYPROMPT_HOME resolver (1.2.0)
         persistence.ts                 ConfigStore — JSON config + .md file loading
         registry.ts                    PlatformRegistry — merges built-in + custom
@@ -1636,13 +1642,14 @@ clarifyprompt-mcp/
         curator.ts                     Token-budget grounding curator (1.3.0)
         groundingContext.ts            Priority-ordered context assembly + mode/shape helpers
         types.ts                       OptimizationContext + result shape (UserProvidedSource)
+        tasks.ts                       (1.18.0) task-profile registry + system-prompt rendering
         strategies/
           base.ts                      Bundle-aware base strategy (intent overlay + shape-aware sizing)
           chat.ts                      9 platforms
           image.ts                     12 platforms
-          video.ts                     11 platforms
+          video.ts                     12 platforms
           voice.ts                     7 platforms
-          music.ts                     4 platforms
+          music.ts                     6 platforms
           code.ts                      9 platforms
           document.ts                  8 platforms
       clarification/clarify.ts         (1.4.0) clarify_with_user — targeted questions w/ defaults
@@ -1651,14 +1658,20 @@ clarifyprompt-mcp/
       composition/compose.ts           (1.4.0) compose_prompt — canonical clarify→ground/opt→critique pipeline
   evals/                                Eval harness v0 (1.3.0; setup: multi-call in 1.5.0)
     run.mjs                            YAML fixtures → MCP server → scored HTML report
-    fixtures/*.yaml                    33 deterministic fixtures
+    currency/                          (1.18.0) currency snapshots + report-only review docs
+    3d-pilot/                          (1.18.0) rejected 3D-category pilot + decision record
+    dialect-benchmark/                 versioned rosters + published RAW/GROUNDED captures
+    fixtures/*.yaml                    42 deterministic fixtures
     schema.json                        Fixture schema
   scripts/build-panel.mjs               (1.14.0) bundles the MCP Apps panel into dist/apps/
+  scripts/gen-platform-fallback.mjs     (1.18.0) packs → generated fallback snapshot (--check in CI)
+  scripts/currency-report.mjs           (1.18.0) report-only currency review; never edits packs
   packs/                                Knowledge packs + platform packs (single source of truth, 1.6.4+)
     README.md                          Pack authoring guide (frontmatter, chunks, quality bar)
-    *.md                               Knowledge packs — 4 bundled, community-contributable via PR
-    platforms/*.yaml                   (1.5.0) built-in AI platform declarations — 7 files, 58 platforms
-  docs/adoption/                        (1.5.0) launch-post drafts + catalog submission specs
+    *.md                               Knowledge packs — 5 bundled, community-contributable via PR
+    platforms/*.yaml                   (1.5.0) built-in AI platform declarations — 7 files, 63 platforms
+  docs/audits/                          security + MCP completeness audits
+  docs/screenshots/                     verified integration captures
 ```
 
 ## Docker
@@ -1695,8 +1708,16 @@ Set environment variables in the Inspector's "Environment Variables" section bef
 | `npm run test:wire` | MCP-wire smoke test (server boots, tools list, initialize round-trips) |
 | `npm run test:security` | HTTP-transport security checks: Host/Origin allowlist, bearer token, folder limits, public-only pack URLs (no LLM) |
 | `npm run test:http` / `test:a2a` | HTTP and A2A transports end to end, including the security checks above |
-| `npm run test:all` | All four batteries in sequence |
-| `npm run eval` | Run the 20 deterministic eval fixtures + render `evals/report.html` |
+| `npm run test:thinking` | Thinking-channel regressions (empty content, `temperature` / `max_completion_tokens` handling) |
+| `npm run test:elicit` / `test:cancel` | Elicitation form round-trip; cancellation + progress notifications |
+| `npm run test:resources` | Resource templates, completion, and the panel resource |
+| `npm run test:packs` | Pack consistency, currency metadata, generated fallback, drift guards |
+| `npm run test:tasks` | Task-profile registry, compact-shape survival, `list_tasks`, unknown-id errors |
+| `npm run test:currency` | Report-only currency review: inventory, change detection, pack immutability, gate |
+| `npm run test:bench` | Benchmark roster validation, dry-run plan, no-release-coupling guard |
+| `npm run test:apps` | MCP Apps panel wiring and CSP self-containment |
+| `npm run test:all` | Every battery above, in sequence |
+| `npm run eval` | Run the 42 deterministic eval fixtures + render `evals/report.html` |
 | `npm run eval -- --filter <name>` | Run only fixtures matching `<name>` (or a tag) |
 | `npm run eval -- --quiet` | Exit-code-only output (CI-friendly) |
 
@@ -1708,7 +1729,7 @@ The repo ships a GitHub Actions workflow ([`.github/workflows/ci.yml`](.github/w
 
 | Job | Runs on | What it gates |
 |---|---|---|
-| `build` | every push + PR | Typecheck + build + boot smoke-test on Node 18/20/22 across Linux + macOS |
+| `build` | every push + PR | Typecheck + build + boot smoke-test on Node 20/22/24 across Linux + macOS |
 | `secrets-audit` | every push + PR | git-grep for known API-key prefixes in tracked files |
 | `evals` | every push + PR (opt-in) | `npm run eval` against `gpt-4o-mini`. Skips with success when `OPENAI_API_KEY` secret is unset; blocks publish when configured and any fixture regresses |
 | `docker` | every push + PR | `docker build` + container boot smoke-test |
@@ -1720,7 +1741,7 @@ The repo ships a GitHub Actions workflow ([`.github/workflows/ci.yml`](.github/w
 2. Name: `OPENAI_API_KEY` · Value: an OpenAI API key with access to `gpt-4o-mini`
 3. Push or re-run any workflow
 
-Cost: ~$0.005 per CI run (17 active fixtures × ~1500 input tokens × ~600 output tokens at gpt-4o-mini pricing). The eval harness's HTML report is uploaded as a build artifact (30-day retention) so you can inspect any failure without re-running locally.
+Cost: roughly a cent per CI run (42 fixtures × ~1500 input tokens × ~600 output tokens at gpt-4o-mini pricing). The eval harness's HTML report is uploaded as a build artifact (30-day retention) so you can inspect any failure without re-running locally.
 
 **To enable npm-publish on tag pushes:** add an `NPM_TOKEN` secret with a Granular Access Token scoped to `clarifyprompt-mcp` (bypass-2FA enabled). Same Settings flow.
 

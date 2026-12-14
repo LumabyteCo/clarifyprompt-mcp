@@ -8,7 +8,7 @@ Thanks for looking. ClarifyPrompt is an open-source MCP prompt compiler under **
 |---|---|
 | Report a bug | [File a bug](https://github.com/LumabyteCo/clarifyprompt-mcp/issues/new?template=bug_report.yml) |
 | Propose a feature | [File a feature request](https://github.com/LumabyteCo/clarifyprompt-mcp/issues/new?template=feature_request.yml) |
-| Add a knowledge pack | PR to [LumabyteCo/clarifyprompt-packs](https://github.com/LumabyteCo/clarifyprompt-packs) |
+| Add a knowledge pack | PR to [`packs/`](packs/) — see [`packs/README.md`](packs/README.md) |
 | Add a model to the capability table | Edit [`src/engine/context/targetModelSignals.ts`](src/engine/context/targetModelSignals.ts) — data-only, very welcome |
 | Report a security issue | Private — see [SECURITY.md](SECURITY.md) |
 | Ask a question | [GitHub Discussions](https://github.com/LumabyteCo/clarifyprompt-mcp/discussions) |
@@ -22,7 +22,7 @@ npm install
 npm run build
 ```
 
-**Requirements:** Node 18+, and an Ollama (or other OpenAI-compatible LLM + embeddings endpoint) you can point the server at for integration testing.
+**Requirements:** Node 20+, and an Ollama (or other OpenAI-compatible LLM + embeddings endpoint) you can point the server at for integration testing.
 
 ```bash
 # Pull the default embedding model if you're on Ollama
@@ -71,19 +71,24 @@ The inspector UI lets you exercise every tool interactively while you iterate.
 
 ## Tests
 
-Today there are three test batteries (all in `/tmp/clarify-*-test.mjs`, driven by local Ollama + a real embedding model):
+Every battery lives in [`tests/`](tests/) and runs from the repo:
 
-- **Integration battery** — Definition-of-Done cases for the Context Engine + Curator.
-- **Day-2 battery** — memory, packs, reflection, `explain_last_curation`.
-- **Reasoning battery** — cloud-model + reasoning-variant coverage.
+```bash
+npm run build
+npm run test:all          # every battery in sequence
+npm run test:packs        # deterministic: packs, currency metadata, generated fallback
+npm run test:tasks        # deterministic: task profiles + list_tasks
+npm run test:currency     # deterministic: report-only currency review
+npm run test:bench        # deterministic: benchmark roster + dry-run
+```
 
-Run them against your local stack before opening a PR that touches the engine. The CI workflow on `main` runs the deterministic pieces (typecheck, Docker build, secrets sweep, container startup) on every push + PR.
+The model-dependent batteries (integration, day2, reasoning) need local Ollama + a real embedding model. Run `test:all` against your stack before opening a PR that touches the engine. CI runs the deterministic pieces (typecheck, Docker build, secrets sweep, container startup) on every push + PR.
 
 If your PR adds a new feature, add a test case to the appropriate battery (or propose a new one in the PR description).
 
 ## Release process (for maintainers)
 
-1. Bump `version` in `package.json`, `server.json` (both places), and `src/index.ts`. Run `npm install --package-lock-only` to update the lockfile.
+1. Bump `version` in `package.json`, `server.json` (both places), and `src/index.ts`. Run a **full `npm install`** to update the lockfile — never `--package-lock-only`, which silently drops non-host `sqlite-vec` platform binaries. Verify all five are present before committing.
 2. Add a CHANGELOG entry dated today.
 3. Commit + push.
 4. `git tag -a v<x.y.z> -m "…"` + `git push origin v<x.y.z>`.
