@@ -2,15 +2,10 @@ FROM node:22-slim AS builder
 
 WORKDIR /app
 
-# better-sqlite3 needs either prebuilt binaries (via prebuild-install, the default)
-# or a C++ toolchain to compile. prebuild-install covers linux-x64 / linux-arm64
-# on Node 22 (the current active LTS) — so we do NOT pass --ignore-scripts here;
-# we let the package's install script run, which fetches the prebuilt native
-# binary. Note: better-sqlite3@12.10.0 dropped prebuilds for Node 20 (which
-# reached EOL in April 2026); the Docker base must stay on a maintained LTS
-# line. Our CI test matrix validates against node 20/22/24 (>=20 floor since
-# 1.14.0 — @modelcontextprotocol/ext-apps requires it); the runtime image
-# tracks current active LTS.
+# better-sqlite3 needs either prebuilt binaries (prebuild-install, the default)
+# or a C++ toolchain. It ships prebuilds for linux-x64/arm64 on Node 22 (the
+# current active LTS), so install scripts must run. Node 20 is EOL and its
+# prebuilds were dropped by better-sqlite3 12.10.0 — keep the base on 22.
 COPY package.json package-lock.json ./
 RUN npm ci
 
@@ -20,20 +15,27 @@ COPY scripts/ ./scripts/
 # `npm run build` regenerates the platform fallback snapshot from the YAML
 # packs, so the packs must exist in the builder stage too (not just runtime).
 COPY packs/ ./packs/
-RUN npm run build
+# Build, then drop devDependencies in the same layer: the runtime stage copies
+# node_modules instead of running a second `npm ci` (faster, smaller image, one
+# native-binary download).
+RUN npm run build && npm prune --omit=dev && npm cache clean --force
 
 FROM node:22-slim
 
+ENV NODE_ENV=production
+
 WORKDIR /app
 
-# Same rule in the runtime stage: let install scripts run so the prebuilt
-# better-sqlite3 .node binary lands in node_modules. sqlite-vec ships its
-# own prebuilt loadable extension and doesn't need a toolchain.
-COPY --from=builder /app/package.json ./
-COPY --from=builder /app/package-lock.json ./
-RUN npm ci --omit=dev
-
+# Copy the already-built dependency tree. All deps, including the
+# better-sqlite3 native addon and the sqlite-vec loadable extension, are
+# resolved for this exact base image.
+COPY --from=builder /app/package.json /app/package-lock.json ./
+COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist/ ./dist/
 COPY packs/ ./packs/
+
+# The server writes only under $CLARIFYPROMPT_HOME (~/.clarifyprompt), which is
+# inside the node user's home. Run unprivileged; the app files stay read-only.
+USER node
 
 ENTRYPOINT ["node", "dist/index.js"]
