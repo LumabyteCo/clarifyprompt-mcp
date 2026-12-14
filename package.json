@@ -51,7 +51,7 @@
   "dependencies": {
     "@a2a-js/sdk": "^0.3.13",
     "@modelcontextprotocol/ext-apps": "^1.7.4",
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "better-sqlite3": "^12.9.0",
     "js-yaml": "^4.2.0",
     "sqlite-vec": "^0.1.9",
