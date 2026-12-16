@@ -32,6 +32,12 @@ import { getOptimizationEngine } from '../optimization/engine.js';
 import type { OptimizationResult, UserProvidedSource } from '../optimization/types.js';
 import type { TaskProfileId } from '../optimization/tasks.js';
 import type { Category, Mode } from '../config/categories.js';
+import { getLLMClient } from '../llm/client.js';
+import {
+  addWarningUnique,
+  judgeSameFamilyWarning,
+  type PromptWarning,
+} from '../warnings.js';
 
 export interface ComposeInputs {
   prompt: string;
@@ -91,6 +97,8 @@ export interface ComposeInputs {
   modeExplicit?: boolean;
   /** Explicit task profile (Phase 1) — forwarded to ground/optimize. */
   task?: TaskProfileId;
+  /** Optional stretch-ambition overlay (Phase 5 C1) — forwarded to ground/optimize. */
+  stretch?: boolean;
   enrichContext?: boolean;
   sessionId?: string;
   filePath?: string;
@@ -161,6 +169,11 @@ export interface ComposeResult {
    * fed the rewrite back through another iteration.
    */
   iterations?: number;
+  /**
+   * Deterministic warnings (Phase 5): judge_same_family and context_pressure.
+   * Omitted when there are none, so default behavior is unchanged.
+   */
+  warnings?: PromptWarning[];
 }
 
 export async function composePrompt(inputs: ComposeInputs): Promise<ComposeResult> {
@@ -258,6 +271,7 @@ export async function composePrompt(inputs: ComposeInputs): Promise<ComposeResul
         mode: inputs.mode,
         modeExplicit: inputs.modeExplicit,
         task: inputs.task,
+        stretch: inputs.stretch,
         cwd: inputs.cwd,
         filePath: inputs.filePath,
         fileLanguage: inputs.fileLanguage,
@@ -283,6 +297,7 @@ export async function composePrompt(inputs: ComposeInputs): Promise<ComposeResul
         mode: inputs.mode,
         modeExplicit: inputs.modeExplicit,
         task: inputs.task,
+        stretch: inputs.stretch,
         enrichContext: inputs.enrichContext,
         sessionId: inputs.sessionId,
         filePath: inputs.filePath,
@@ -354,6 +369,19 @@ export async function composePrompt(inputs: ComposeInputs): Promise<ComposeResul
     break;
   }
 
+  // Phase 5 warnings (deterministic, no extra LLM call): carry any engine
+  // context-pressure warning plus the judge-independence warning when the
+  // critique judge ran.
+  const warnings: PromptWarning[] = [];
+  for (const w of optimization?.warnings ?? []) addWarningUnique(warnings, w);
+  for (const w of grounding?.warnings ?? []) addWarningUnique(warnings, w);
+  if (critique) {
+    const llmDefault = getLLMClient().getModelName();
+    const optimizeModel = inputs.optimizeModel ?? optimization?.metadata.model ?? grounding?.metadata.model ?? llmDefault;
+    const critiqueModel = inputs.critiqueModel ?? critique.judgeModel ?? llmDefault;
+    addWarningUnique(warnings, judgeSameFamilyWarning(optimizeModel, critiqueModel));
+  }
+
   return {
     stages,
     finalPrompt,
@@ -363,5 +391,6 @@ export async function composePrompt(inputs: ComposeInputs): Promise<ComposeResul
     critique,
     revised: revised || undefined,
     iterations,
+    ...(warnings.length ? { warnings } : {}),
   };
 }

@@ -115,6 +115,11 @@ try {
     ? ok('no external <script src>/<link href>')
     : bad('external references found', external.join(' | '));
   /<script>/.test(html) ? ok('inline script tag present') : bad('no inline script tag');
+
+  sep('A5: warnings surface — panel renders deterministic warning badges');
+  (html.includes('same-family judge') && html.includes('context pressure') && html.includes('judge_same_family'))
+    ? ok('panel bundle renders judge_same_family + context_pressure warning badges')
+    : bad('warning badge rendering missing from panel bundle');
 } catch (err) {
   bad('battery crashed', err.message);
 } finally {

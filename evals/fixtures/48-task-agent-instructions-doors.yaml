@@ -1,0 +1,14 @@
+name: task-agent-instructions-doors
+description: 'Phase 5 (E1): agent-instructions now classifies two-way/one-way doors, requires approval on one-way doors, states the trust rungs, and requires an objective check per automated step.'
+tags: [task, code, agent, regression]
+input:
+  prompt: 'write the system prompt for a coding agent that can read files, run tests, and deploy, but must not push to git'
+  category: code
+  task: agent-instructions
+  mode: structured
+  skip_intent_resolution: true
+expected:
+  category: code
+  task: agent-instructions
+  system_prompt_must_contain: ['two-way door', 'one-way door', 'trust rung', 'objective check', 'never invent tools']
+  no_error: true

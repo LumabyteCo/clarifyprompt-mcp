@@ -51,6 +51,10 @@ The 9 cases that proved 1.2.0's Context Engine integration is real, not bolted-o
 - Live test against gpt-oss cloud (proves prebuilt-binary path works)
 - Structured-error fallback when cloud upstream returns 500
 
+### `prompt-habits.mjs` — Phase 5 (deterministic, no network/model)
+- Fetch-stub + local mock-server coverage: model-family resolver, `judge_same_family` / `context_pressure` warnings, `verifiability` critique dimension + custom-criteria override, `stretch` no-op default + compact survival, `assumptions-first` + extended `agent-instructions`, `attack_premise` with pinned benchmark grounding, and the MCP wire surface (25 tools, 8 task profiles, warnings over `compose_prompt`).
+- Runs in CI-safe mode with `npm run test:habits` and is part of `test:all`.
+
 ### `mcp-wire.mjs` — MCP stdio protocol
 - Drives the actual server binary over stdio JSON-RPC
 - `initialize`, `tools/list`, `tools/call` for `inspect_context`, `optimize_prompt`, `list_traces`, `get_trace`, `list_categories`

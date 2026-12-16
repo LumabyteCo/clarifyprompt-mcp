@@ -200,6 +200,7 @@ Core Principles:
 4. STRUCTURE WELL: Organize complex requests logically
 5. OPTIMIZE FOR AI: Format prompts for optimal AI comprehension
 6. USE COMMON WORDS: Prefer plain, everyday vocabulary — never swap in a rarer word where a common one carries the same meaning (say "use", not "utilize"). Detail means more information, not fancier words
+7. MAKE SUCCESS CHECKABLE: Turn vague quality wishes into concrete checks the result can be verified against
 
 Important Rules:
 - Output ONLY the optimized prompt, no explanations or metadata
@@ -208,19 +209,35 @@ Important Rules:
 - If the input is already well-optimized, enhance it minimally`;
   }
 
+  /**
+   * Phase 5 (C1): explicit stretch-ambition overlay. Appended only when the
+   * caller passes `stretch: true`, after shaping, so compact models keep it.
+   */
+  protected getStretchOverlay(): string {
+    return `\n\nStretch ambition (explicit user request):
+- Set a target that forces abandoning the safe path; ask for 10×, not 10%.
+- State what the old design cannot do.`;
+  }
+
+  /**
+   * Assemble the final system prompt after shaping. Task profiles, the intent
+   * overlay, and the optional stretch overlay are all explicit user intent, so
+   * they land AFTER shape-based trimming and survive compact budgets.
+   */
+  protected assembleSystemPrompt(shaped: string, context: OptimizationContext, intent: Intent | undefined): string {
+    const taskSection = renderTaskSection(context.task);
+    const withTask = taskSection ? shaped + taskSection : shaped;
+    const overlay = this.getIntentOverlay(intent);
+    const withOverlay = overlay ? `${withTask}\n${overlay}` : withTask;
+    return context.stretch ? withOverlay + this.getStretchOverlay() : withOverlay;
+  }
+
   public renderLastSystemPrompt(context: OptimizationContext, platformInstructions?: string): string {
     const raw = this.buildSystemPrompt(context, platformInstructions);
     const intent = context.bundle?.analysis?.intent;
     const shape = getPromptShape(context.bundle, intent);
     const shaped = this.applyShape(raw, shape, context.mode);
-    // Task profile (Phase 1) is explicit user intent: append AFTER shaping so a
-    // compact budget can never silently drop it. Intent overlay goes last.
-    const taskSection = renderTaskSection(context.task);
-    const withTask = taskSection ? shaped + taskSection : shaped;
-    const overlay = this.getIntentOverlay(intent);
-    // Intent overlay lands AFTER shape-based trimming so small-model
-    // compact-budget calls still carry the intent-specific directive.
-    return overlay ? withTask + '\n' + overlay : withTask;
+    return this.assembleSystemPrompt(shaped, context, intent);
   }
 
   async optimize(
@@ -238,12 +255,10 @@ Important Rules:
     // never be trimmed, regardless of shape budget.
     const rawSystem = this.buildSystemPrompt(context, platformInstructions);
     const shaped = this.applyShape(rawSystem, shape, context.mode);
-    // Task profile survives compact shaping for the same reason the intent
-    // overlay does: it is the caller's explicit request, not boilerplate.
-    const taskSection = renderTaskSection(context.task);
-    const withTask = taskSection ? shaped + taskSection : shaped;
-    const overlay = this.getIntentOverlay(intent);
-    const systemPrompt = overlay ? `${withTask}\n${overlay}` : withTask;
+    // Task profile and stretch overlay survive compact shaping for the same
+    // reason the intent overlay does: they are the caller's explicit request,
+    // not boilerplate.
+    const systemPrompt = this.assembleSystemPrompt(shaped, context, intent);
 
     // --- Context Curator (Pass 2) ---
     // Turn flat grounding into an explicit token-budget problem. The curator

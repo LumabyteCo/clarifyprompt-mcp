@@ -27,6 +27,7 @@ export const TASK_PROFILE_IDS = [
   'grounded-answer',
   'retrieval-query-rewrite',
   'agent-instructions',
+  'assumptions-first',
 ] as const;
 
 export type TaskProfileId = (typeof TASK_PROFILE_IDS)[number];
@@ -142,10 +143,27 @@ export const TASK_PROFILES: Record<TaskProfileId, TaskProfile> = {
 - Define the role, the goal, and the exact stop condition (when the task is done).
 - Enumerate the allowed tools with when to use and when NOT to use each; never invent tools or parameters.
 - State permission boundaries and require explicit confirmation before destructive or irreversible actions.
+- Classify each action as a two-way door (reversible) or a one-way door (irreversible: send email, delete, pay, publish, deploy); require explicit human approval before every one-way-door action.
+- State the trust rung for each capability: do it by hand → a narrow skill with an objective check → automate reversible work while keeping human approval on one-way doors.
+- Name the objective check for every automated step (test, command, assertion, or file diff) that confirms it worked.
 - Define failure behavior: retry, escalate, ask the user, or stop — for each failure class.
 - Specify the output contract (format, required fields) the agent must satisfy before finishing.
 - Add handoff rules if more than one agent is involved (who receives what, and when).
 - Keep every rule observable and testable; avoid vague directives like "be helpful".`,
+  },
+
+  'assumptions-first': {
+    id: 'assumptions-first',
+    label: 'Assumptions first',
+    description: 'Restate the goal in plain words, list the top three assumptions and what would falsify each, then proceed.',
+    categories: ['chat', 'code', 'document'],
+    instruction: `Task Profile: ASSUMPTIONS FIRST
+- Before doing the work, restate the user's goal in your own plain words.
+- List your top three assumptions about scope, audience, and constraints.
+- For each assumption, state what evidence or answer would prove it false.
+- If a load-bearing assumption is uncertain, ask one pointed question before proceeding; otherwise proceed.
+- Then do the requested work; the restatement is a check, not a replacement for the deliverable.
+- Keep the restatement and assumptions short and concrete; avoid vague disclaimers.`,
   },
 };
 

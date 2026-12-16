@@ -48,7 +48,7 @@ const { getStrategy } = await import(`${DIST}/engine/optimization/strategies/ind
 sep('A1. registry shape');
 {
   kv('profiles', TASK_PROFILE_IDS.join(', '));
-  check(TASK_PROFILE_IDS.length === 7, 'seven profiles registered (six Phase 1 + 3d-asset pilot arm)');
+  check(TASK_PROFILE_IDS.length === 8, 'eight profiles registered (seven prior + assumptions-first)');
   check(new Set(TASK_PROFILE_IDS).size === TASK_PROFILE_IDS.length, 'ids are unique');
 
   const listed = listTaskProfiles();
@@ -130,6 +130,7 @@ sep('B2. task profile renders on every strategy');
     ['chat', 'grounded-answer', 'GROUNDED ANSWER'],
     ['chat', 'retrieval-query-rewrite', 'RETRIEVAL QUERY REWRITE'],
     ['code', 'agent-instructions', 'AGENT INSTRUCTIONS'],
+    ['document', 'assumptions-first', 'ASSUMPTIONS FIRST'],
   ];
   for (const [category, task, marker] of cases) {
     const prompt = getStrategy(category).renderLastSystemPrompt({ category, mode: 'detailed', task });
@@ -205,7 +206,7 @@ sep('C1. wire — list_tasks, schema, unknown-id error (no model)');
     const listed = await rpc('tools/call', { name: 'list_tasks', arguments: {} });
     const tasks = JSON.parse(listed.content[0].text);
     kv('list_tasks count', tasks.length);
-    check(tasks.length === 7, 'list_tasks returns seven profiles');
+    check(tasks.length === 8, 'list_tasks returns eight profiles');
     check(tasks.every(t => t.id && t.label && t.categories?.length), 'list_tasks entries are complete');
 
     const rejected = await rpc('tools/call', {
@@ -216,7 +217,7 @@ sep('C1. wire — list_tasks, schema, unknown-id error (no model)');
     const body = JSON.parse(rejected.content[0].text);
     check(rejected.isError === true, 'unknown task returns isError');
     check(/Unknown task profile/.test(body.error ?? ''), 'error names the problem');
-    check(Array.isArray(body.available_tasks) && body.available_tasks.length === 7,
+    check(Array.isArray(body.available_tasks) && body.available_tasks.length === 8,
       'error lists the available ids');
 
     // ── Live: the profile reaches the engine and the result ──

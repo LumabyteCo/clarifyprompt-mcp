@@ -12,6 +12,7 @@
 import { App } from "@modelcontextprotocol/ext-apps";
 
 type Dim = { name?: string; score?: number; rationale?: string };
+type Warning = { code?: string; message?: string; suggestion?: string };
 type ComposeResult = {
   finalPrompt?: string;
   clarificationRequired?: boolean;
@@ -22,6 +23,7 @@ type ComposeResult = {
   stages?: Array<{ name?: string; stage?: string } | string>;
   revised?: boolean;
   iterations?: number;
+  warnings?: Warning[];
 };
 
 const app = new App({ name: "ClarifyPrompt Compose Panel", version: "1.0.0" });
@@ -84,6 +86,10 @@ function render(res: ComposeResult) {
   const crit = res.critique;
   const verdictCls = crit?.verdict === "accept" ? "accept" : crit?.verdict === "revise" ? "revise" : crit?.verdict ? "reject" : "";
   const targetLabel = platform ? `for ${platform}` : "general purpose";
+  const warningLabel = (code?: string) =>
+    code === "judge_same_family" ? "same-family judge" :
+    code === "context_pressure" ? "context pressure" :
+    code || "warning";
 
   root.innerHTML = `
     <div class="row">
@@ -91,8 +97,13 @@ function render(res: ComposeResult) {
       ${crit?.verdict ? `<span class="badge ${verdictCls}">${esc(crit.verdict)}</span>` : ""}
       ${typeof crit?.overallScore === "number" ? `<span class="badge">score ${esc(crit.overallScore.toFixed(1))}/10</span>` : ""}
       ${res.revised ? `<span class="badge">revised</span>` : ""}
+      ${(res.warnings ?? []).map((w) => `<span class="badge warn" data-code="${esc(w.code)}" title="${esc([w.message, w.suggestion].filter(Boolean).join(" "))}">${esc(warningLabel(w.code))}</span>`).join("")}
       ${stageNames(res.stages).map((s) => `<span class="badge">${esc(s)}</span>`).join("")}
     </div>
+    ${(res.warnings ?? []).length ? `
+      <ul class="warnings">
+        ${(res.warnings ?? []).map((w) => `<li><b>${esc(warningLabel(w.code))}</b>: ${esc(w.message)}${w.suggestion ? ` <span class="muted">${esc(w.suggestion)}</span>` : ""}</li>`).join("")}
+      </ul>` : ""}
 
     ${original ? `
       <h2>Your prompt</h2>

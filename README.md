@@ -7,11 +7,13 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](https://nodejs.org/)
 [![Listed on Glama](https://img.shields.io/badge/Listed%20on-Glama-blueviolet)](https://glama.ai/mcp/servers/LumabyteCo/clarifyprompt-mcp)
 
-A **context-aware MCP prompt compiler** that transforms vague prompts into platform-optimized prompts for 60+ AI platforms across 7 categories — grounded in your workspace signals (CLAUDE.md, AGENTS.md, .cursorrules, package.json), resolved intent, and the capabilities of the target model.
+A **context-aware MCP prompt compiler** that turns a rough, low-signal request into a grounded, checkable, ambitious prompt — so your LLM produces professional, useful work instead of generic slop.
 
-Send a raw prompt. ClarifyPrompt gathers the right context, resolves what you're actually trying to do, and returns a version specifically optimized for Midjourney, GPT Image 2, Veo, Runway, Kling, Seedance, Higgsfield, ElevenLabs, Suno, Claude, ChatGPT, Cursor, or any of the 63 supported platforms — with the right syntax, parameters, structure, and grounding.
+Send a prompt from Claude Desktop, Cursor, Claude Code, or any MCP host. ClarifyPrompt reads your workspace rules, active file, git state and memory, resolves what you're actually trying to do, and compiles the prompt with the right structure, verified platform guidance when available, and explicit acceptance checks. It can attack the premise before drafting, demand observable success criteria, flag a same-family judge, and warn when context is crowding out the signal.
 
-> **New in 1.18.0: optional task profiles.** `optimize_prompt`, `ground_prompt`, and `compose_prompt` accept a `task` that shapes *what the compiled prompt must instruct*, independent of platform dialect: `vector-illustration` (SVG), `3d-asset`, `ocr-extraction`, `transcription`, `grounded-answer` (RAG + citations), `retrieval-query-rewrite`, `agent-instructions`. Explicit-only — never auto-inferred — and it survives compact shaping, so 7–8B local models receive it. Discover them with `list_tasks`.
+> **Unreleased (Phase 5 — prompt habits).** Deterministic `judge_same_family` and `context_pressure` warnings on `compose_prompt` (and panel badges); a 7th default critique dimension, **`verifiability`**; the **MAKE SUCCESS CHECKABLE** base principle; optional **`stretch`** ambition overlay on `optimize_prompt` / `ground_prompt` / `compose_prompt` (default off, byte-identical); the **`assumptions-first`** task profile (8 total); extended `agent-instructions` with two-way/one-way doors and trust rungs; and a new standalone **`attack_premise`** tool (25 tools) with optional pinned `benchmark` sources.
+>
+> **New in 1.18.0: optional task profiles.** `optimize_prompt`, `ground_prompt`, and `compose_prompt` accept a `task` that shapes *what the compiled prompt must instruct*, independent of platform dialect: `vector-illustration` (SVG), `3d-asset`, `ocr-extraction`, `transcription`, `grounded-answer` (RAG + citations), `retrieval-query-rewrite`, `agent-instructions` (`assumptions-first` added in the unreleased Phase 5 above). Explicit-only — never auto-inferred — and it survives compact shaping, so 7–8B local models receive it. Discover them with `list_tasks`.
 >
 > **New in 1.17.0:** **security release for the HTTP transports — upgrade now if you serve over `streamable-http` or `a2a`.** Those servers had no login and no check on where requests came from, so a web page you visited (or, on `0.0.0.0`, anyone on your network) could call every tool. They now reject requests addressed to unknown host names, support a bearer token (`CLARIFYPROMPT_HTTP_TOKEN`, required off-loopback), only read files under `CLARIFYPROMPT_ALLOWED_ROOTS`, and only fetch pack URLs from public addresses. stdio, the default, was not affected. See [Serving over HTTP](#serving-over-http-streamable-http--a2a) and [CHANGELOG.md](./CHANGELOG.md).
 >
@@ -21,7 +23,7 @@ Send a raw prompt. ClarifyPrompt gathers the right context, resolves what you're
 >
 > **New in 1.14.1:** **Portable-by-default text output** — a `chat`/`document`/`code` prompt with no explicit platform now stays platform-neutral instead of quietly defaulting to Claude's idioms (XML tags); name a platform to opt into vendor-specific tuning. Plus the MCP Apps compose panel now shows a `for <platform>` badge and a clean **Your prompt → Optimized** before/after (with a `show changes` toggle) instead of an always-on diff. See [CHANGELOG.md](./CHANGELOG.md).
 >
-> **New in 1.14.0:** **An interactive compose panel via MCP Apps.** In hosts that speak the `io.modelcontextprotocol/ui` extension (Claude Desktop, ChatGPT, Cursor, VS Code, …), `compose_prompt` renders a live panel: original-vs-optimized view, all six **critique scores**, the pipeline **stages**, and **Accept / Revise** actions — Accept records the outcome into ClarifyPrompt's memory loop, Revise sends your feedback back into the chat. One self-contained `ui://` resource; hosts without the extension see zero change. See [CHANGELOG.md](./CHANGELOG.md).
+> **New in 1.14.0:** **An interactive compose panel via MCP Apps.** In hosts that speak the `io.modelcontextprotocol/ui` extension (Claude Desktop, ChatGPT, Cursor, VS Code, …), `compose_prompt` renders a live panel: original-vs-optimized view, all seven **critique scores**, the pipeline **stages**, deterministic warning badges, and **Accept / Revise** actions — Accept records the outcome into ClarifyPrompt's memory loop, Revise sends your feedback back into the chat. One self-contained `ui://` resource; hosts without the extension see zero change. See [CHANGELOG.md](./CHANGELOG.md).
 >
 > **New in 1.13.0:** **Plain-language rewrites.** Optimized prompts now stick to common, everyday words instead of drifting into formal vocabulary ("use", never "utilize") — specificity comes from concrete details, not fancier synonyms. `critique_prompt` gained a 6th default dimension, **`plain_language`**, so `auto_revise` loops correct register drift automatically. Also fixed: an explicit `mode` (e.g. `simple`) is no longer silently dropped for small local models under compact system-prompt shaping. See [CHANGELOG.md](./CHANGELOG.md).
 
@@ -712,7 +714,7 @@ Add to your `.cursor/mcp.json`:
 [AI Butler](https://github.com/LumabyteCo/aibutler) is a self-hosted
 personal AI agent runtime — single Go binary, multi-channel chat, MCP
 ecosystem hub. Drop ClarifyPrompt into its `mcp.servers` config and
-the agent picks up all 24 tools as native capabilities, callable from
+the agent picks up all 25 tools as native capabilities, callable from
 any channel (web chat, terminal, Telegram, Slack, etc.). AI Butler
 discovers tools dynamically via MCP's `tools/list`, so adding /
 removing tools in ClarifyPrompt updates the agent's surface
@@ -741,9 +743,9 @@ with `clarifyprompt.`:
 ![AI Butler webchat showing the agent listing the clarifyprompt tools with one-line descriptions](docs/screenshots/aibutler/02-tool-listing.png)
 
 > 📸 **Screenshots above are from a 1.2-era integration (11 tools).**
-> Current builds expose **24 tools** — `optimize_prompt`,
+> Current builds expose **25 tools** — `optimize_prompt`,
 > `clarify_with_user`, `ground_prompt`, `critique_prompt`,
-> `compose_prompt`, `list_tasks`, plus the management / inspection / memory
+> `compose_prompt`, `attack_premise`, `list_tasks`, plus the management / inspection / memory
 > tools (`memory_search`, `memory_remember`, `memory_forget`,
 > `memory_list_facts`, knowledge-pack tools, traces, custom
 > platforms, etc.). AI Butler picks them up automatically via the
@@ -819,7 +821,7 @@ compose_prompt({
   "prompt": "write a product update email about our new dashboard",
   "platform": "claude",     // target a platform's tuning; omit for portable, neutral output
   "pre_clarify": "never",   // "auto" | "always" | "never"
-  "post_critique": true     // adds the LLM-as-judge pass (verdict + the six score dimensions)
+  "post_critique": true     // adds the LLM-as-judge pass (verdict + the seven score dimensions)
 })
 ```
 
@@ -846,7 +848,7 @@ compose_prompt({
 
 ### The interactive compose panel (MCP Apps)
 
-In hosts that support the `io.modelcontextprotocol/ui` extension — Claude Desktop, Cursor, VS Code, … — `compose_prompt` renders a live panel next to the result: your original prompt, the optimized output (with a *show changes* diff toggle), a `for <platform>` / `general purpose` badge, the six critique score bars, and **Accept** / **Revise** actions. Accept records the outcome via `save_outcome` (feeding the few-shot memory loop); Revise sends your feedback back into the chat. Hosts without the extension are unaffected — they get the same text + `structuredContent` result and no panel.
+In hosts that support the `io.modelcontextprotocol/ui` extension — Claude Desktop, Cursor, VS Code, … — `compose_prompt` renders a live panel next to the result: your original prompt, the optimized output (with a *show changes* diff toggle), a `for <platform>` / `general purpose` badge, the seven critique score bars, deterministic warning badges (`same-family judge`, `context pressure`) with details, and **Accept** / **Revise** actions. Accept records the outcome via `save_outcome` (feeding the few-shot memory loop); Revise sends your feedback back into the chat. Hosts without the extension are unaffected — they get the same text + `structuredContent` result and no panel.
 
 ## Supported Platforms (63 built-in, verifiedAt-dated, unlimited custom)
 
@@ -895,7 +897,8 @@ Three calling modes:
 | `category` | No | `chat`, `image`, `video`, `voice`, `music`, `code`, `document`. Auto-detected when omitted. |
 | `platform` | No | Platform ID (e.g. `midjourney`, `dall-e`, `veo`, `claude`). Uses category default when omitted. |
 | `mode` | No | Output style: `concise`, `detailed`, `structured`, `step-by-step`, `bullet-points`, `technical`, `simple`. Default: `detailed`. |
-| `task` | No | Optional task profile that shapes *what* the rewrite must instruct: `vector-illustration`, `3d-asset`, `ocr-extraction`, `transcription`, `grounded-answer`, `retrieval-query-rewrite`, `agent-instructions`. Explicit-only; see `list_tasks`. |
+| `task` | No | Optional task profile that shapes *what* the rewrite must instruct: `vector-illustration`, `3d-asset`, `ocr-extraction`, `transcription`, `grounded-answer`, `retrieval-query-rewrite`, `agent-instructions`, `assumptions-first`. Explicit-only; see `list_tasks`. |
+| `stretch` | No | Optional stretch-ambition overlay: ask for 10×, not 10% and state what the old design cannot do. Appended after shaping so compact models keep it. Default `false` → byte-identical behavior. |
 | `enrich_context` | No | Set `true` to use web search for context enrichment. Default: `false`. |
 | `session_id` | No | Stitches related optimizations together so session memory can bias subsequent calls. Auto-generated when omitted. |
 | `file_path` | No | Active file path — infers language and shapes platform hints. |
@@ -1017,7 +1020,7 @@ Returns the same shape as `optimize_prompt` plus `usedSources` (which sources ac
 
 ### `critique_prompt` *(new in 1.4.0)*
 
-LLM-as-judge. Scores a candidate prompt 0–10 across 6 default dimensions and (when below threshold) returns an improved rewrite.
+LLM-as-judge. Scores a candidate prompt 0–10 across 7 default dimensions — including **`verifiability`** (observable pass/fail checks vs vague quality wishes) — and (when below threshold) returns an improved rewrite.
 
 ```json
 {
@@ -1039,7 +1042,8 @@ LLM-as-judge. Scores a candidate prompt 0–10 across 6 default dimensions and (
     { "name": "intent_alignment", "score": 3, "rationale": "...", "suggestions": [...] },
     { "name": "format_fitness", "score": 2, "rationale": "...", "suggestions": [...] },
     { "name": "length_appropriateness", "score": 1, "rationale": "...", "suggestions": [...] },
-    { "name": "plain_language", "score": 4, "rationale": "...", "suggestions": [...] }
+    { "name": "plain_language", "score": 4, "rationale": "...", "suggestions": [...] },
+    { "name": "verifiability", "score": 2, "rationale": "No observable acceptance checks; only vague quality wishes.", "suggestions": ["Add pass/fail checks..."] }
   ],
   "improvedPrompt": "Improve the README's getting-started section: shorten...",
   "improvements": ["Specified the artifact (README's getting-started section)", "Added concrete success criteria", "..."],
@@ -1053,11 +1057,28 @@ LLM-as-judge. Scores a candidate prompt 0–10 across 6 default dimensions and (
 |---|---|---|
 | `prompt` | — | Candidate prompt to score. |
 | `original_prompt` | — | When critiquing an optimized version, the user's original ask. Used for the `intent_alignment` dimension. |
-| `criteria` | 6 defaults | Custom dimensions: `[{ name, description }, ...]`. Up to ~8 dimensions. |
+| `criteria` | 7 defaults | Custom dimensions: `[{ name, description }, ...]`. Up to ~8 dimensions. |
 | `revise_threshold` | `7.0` | Overall score below this triggers the rewrite pass. |
 | `skip_rewrite` | `false` | Skip the rewrite pass entirely (faster; just returns scores). |
 
 **Sanity-check:** if the judge inflates `overall` more than 2.5 points above the per-dimension mean, the engine corrects it.
+
+### `attack_premise` *(Phase 5)*
+
+Test whether solving a problem **as stated** can produce the user's real goal, before any prompt is drafted.
+
+```json
+{
+  "prompt": "We need to rank #1 on Google for \"best CRM\" in one week by publishing one 8,000-word article.",
+  "benchmark": {
+    "label": "SEO content checklist",
+    "kind": "checklist",
+    "body": "1. Do not promise rankings on a fixed timeline.\n2. Answer the searcher's question in the first 80 words."
+  }
+}
+```
+
+Returns `{ premise: { restatedProblem, assumptions[], fatalFlawCandidates[], statedApproachCanProduceGoal, recommendedReframing, benchmarkReferences? }, benchmarkUsed[], benchmarkDropped[], model, latencyMs }`. The optional `benchmark` accepts one source or an array in the same shape as `ground_prompt`'s `sources`; sources are pinned through the same sanitization/grounding path (4000-char cap, empty sources dropped), the judge is told to cite the benchmark label, and `premise.benchmarkReferences` records the pinned labels structurally. No new retrieval path.
 
 ### `compose_prompt` *(new in 1.4.0)*
 
@@ -1121,6 +1142,12 @@ The canonical pipeline. One call runs clarify → ground/optimize → critique �
   ```
 
   `optimization.metadata.model` and `critique.judgeModel` in the response reflect the actual model that ran each stage.
+
+- **Deterministic warnings (Phase 5, no extra LLM call).** The result carries `warnings: [{ code, message, suggestion }]` when relevant:
+  - `judge_same_family` — `optimize_model` (or the env default) and `critique_model` (or the env default) resolve to the same model family. Set `critique_model` to a different family for independent review; the engine warns, never switches models automatically.
+  - `context_pressure` — the Context Curator rejected more than 2 candidates or used ≥90% of the grounding budget.
+- **`stretch` (default `false`)** — appends a post-shaping ambition overlay ("ask for 10×, not 10%", "state what the old design cannot do"). Passing no `stretch` leaves the system prompt byte-identical.
+- **`task: "assumptions-first"`** — restate the goal in plain words, list the top 3 assumptions and what would falsify each, then proceed.
 
 ### `inspect_context` *(new in 1.2.0)*
 
@@ -1190,7 +1217,8 @@ Lists the optional task profiles that shape **what** a compiled prompt must inst
 | `transcription` | Faithful speech: speakers, timestamps, disfluency and uncertainty policy | `document` |
 | `grounded-answer` | Answer only from evidence, cite claims, say when evidence is insufficient | `chat` |
 | `retrieval-query-rewrite` | Queries only: entities/filters preserved, acronyms expanded, multi-intent split | `chat` |
-| `agent-instructions` | Tools, boundaries, stop condition, failure behavior, output contract | `chat`, `code` |
+| `agent-instructions` | Tools, boundaries, stop condition, failure behavior, output contract; two-way/one-way doors, trust rungs, objective check per automated step | `chat`, `code` |
+| `assumptions-first` | Restate the goal in plain words, list the top 3 assumptions and what would falsify each, then proceed | `chat`, `code`, `document` |
 | `3d-asset` | 3D brief: topology, face budget, PBR maps, scale/origin, pose, export formats | `image`, `chat`, `code` |
 
 Pass the id as `task` to `optimize_prompt`, `ground_prompt`, or `compose_prompt`. Task profiles are **explicit-only** — passing none leaves behavior byte-identical to before — and an unknown id returns a clear error listing the valid ones. The block is appended after prompt shaping, so compact-shaped 7–8B models still receive it.
@@ -1606,7 +1634,7 @@ Supported as a first-class case. The engine auto-detects reasoners at family lev
 ```
 clarifyprompt-mcp/
   src/
-    index.ts                           MCP server entry point (24 tools, 6 resources: 1 static + 4 templates + 1 ui panel)
+    index.ts                           MCP server entry point (25 tools, 6 resources: 1 static + 4 templates + 1 ui panel)
     apps/                              MCP Apps compose panel (panel.html template + panel.ts, bundled at build time)
     engine/
       config/
@@ -1654,14 +1682,15 @@ clarifyprompt-mcp/
           document.ts                  8 platforms
       clarification/clarify.ts         (1.4.0) clarify_with_user — targeted questions w/ defaults
       grounding/ground.ts              (1.4.0) ground_prompt — strict caller-provided grounding
-      critique/critique.ts             (1.4.0) critique_prompt — LLM-as-judge + optional rewrite
-      composition/compose.ts           (1.4.0) compose_prompt — canonical clarify→ground/opt→critique pipeline
+      critique/critique.ts             (1.4.0) critique_prompt — LLM-as-judge (7 default dimensions) + optional rewrite
+      premise/attack.ts                (Phase 5) attack_premise — premise attack with pinned benchmark sources
+      composition/compose.ts           (1.4.0) compose_prompt — canonical clarify→ground/opt→critique pipeline + deterministic warnings
   evals/                                Eval harness v0 (1.3.0; setup: multi-call in 1.5.0)
     run.mjs                            YAML fixtures → MCP server → scored HTML report
     currency/                          (1.18.0) currency snapshots + report-only review docs
     3d-pilot/                          (1.18.0) rejected 3D-category pilot + decision record
     dialect-benchmark/                 versioned rosters + published RAW/GROUNDED captures
-    fixtures/*.yaml                    42 deterministic fixtures
+    fixtures/*.yaml                    51 deterministic fixtures
     schema.json                        Fixture schema
   scripts/build-panel.mjs               (1.14.0) bundles the MCP Apps panel into dist/apps/
   scripts/gen-platform-fallback.mjs     (1.18.0) packs → generated fallback snapshot (--check in CI)
@@ -1713,11 +1742,12 @@ Set environment variables in the Inspector's "Environment Variables" section bef
 | `npm run test:resources` | Resource templates, completion, and the panel resource |
 | `npm run test:packs` | Pack consistency, currency metadata, generated fallback, drift guards |
 | `npm run test:tasks` | Task-profile registry, compact-shape survival, `list_tasks`, unknown-id errors |
+| `npm run test:habits` | Deterministic Phase 5 battery: family resolver, warnings, verifiability, stretch, assumptions-first, context pressure, attack_premise, wire surface (no network/model) |
 | `npm run test:currency` | Report-only currency review: inventory, change detection, pack immutability, gate |
 | `npm run test:bench` | Benchmark roster validation, dry-run plan, no-release-coupling guard |
 | `npm run test:apps` | MCP Apps panel wiring and CSP self-containment |
 | `npm run test:all` | Every battery above, in sequence |
-| `npm run eval` | Run the 42 deterministic eval fixtures + render `evals/report.html` |
+| `npm run eval` | Run the 51 deterministic eval fixtures + render `evals/report.html` |
 | `npm run eval -- --filter <name>` | Run only fixtures matching `<name>` (or a tag) |
 | `npm run eval -- --quiet` | Exit-code-only output (CI-friendly) |
 
@@ -1741,7 +1771,7 @@ The repo ships a GitHub Actions workflow ([`.github/workflows/ci.yml`](.github/w
 2. Name: `OPENAI_API_KEY` · Value: an OpenAI API key with access to `gpt-4o-mini`
 3. Push or re-run any workflow
 
-Cost: roughly a cent per CI run (42 fixtures × ~1500 input tokens × ~600 output tokens at gpt-4o-mini pricing). The eval harness's HTML report is uploaded as a build artifact (30-day retention) so you can inspect any failure without re-running locally.
+Cost: roughly a cent per CI run (51 fixtures × ~1500 input tokens × ~600 output tokens at gpt-4o-mini pricing). The eval harness's HTML report is uploaded as a build artifact (30-day retention) so you can inspect any failure without re-running locally.
 
 **To enable npm-publish on tag pushes:** add an `NPM_TOKEN` secret with a Granular Access Token scoped to `clarifyprompt-mcp` (bypass-2FA enabled). Same Settings flow.
 

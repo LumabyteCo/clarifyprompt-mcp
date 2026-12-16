@@ -1,0 +1,13 @@
+name: stretch-ambition-flag
+description: 'Phase 5 (C1): stretch:true appends the post-shaping ambition overlay (ask for 10×, not 10%) and the result echoes stretch=true.'
+tags: [optimize, stretch, regression]
+input:
+  prompt: 'Write a landing page for our small CRM tool.'
+  category: chat
+  mode: detailed
+  stretch: true
+  skip_intent_resolution: true
+expected:
+  stretch: true
+  system_prompt_must_contain: ['Stretch ambition', '10×', 'not 10%']
+  no_error: true

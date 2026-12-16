@@ -11,6 +11,8 @@ export interface TraceEntry {
   category: Category;
   platform?: string;
   mode: Mode;
+  /** Phase 5 — deterministic warnings (judge independence, context pressure). */
+  warnings?: Array<{ code: string; message: string; suggestion?: string }>;
   input: {
     originalPrompt: string;
     autoDetectedCategory: boolean;

@@ -4,6 +4,27 @@ All notable changes to **ClarifyPrompt MCP** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] — Phase 5 (prompt habits)
+
+**Deterministic verification / independence / ambition additions.** Additive: no tool removed or renamed; one new standalone tool, `attack_premise` (25 total). All new flags default off and preserve byte-identical system prompts when omitted.
+
+### Added
+
+- **`judge_same_family` warning (P5-A1/A2).** `compose_prompt` resolves the optimize and critique models (explicit override or env default) through a small model-family normalizer (`src/engine/modelFamily.ts`) and emits `warnings: [{ code: 'judge_same_family', message, suggestion }]` when they match. Pure/deterministic — no extra LLM call, never auto-switches models. Unknown model ids never warn. Tool docs instruct using a different family for `critique_model`; the MCP Apps panel renders warning badges and details.
+- **`verifiability` critique dimension (P5-B1).** Seventh default criterion in `critique_prompt` / `compose_prompt`: observable pass/fail acceptance checks vs vague quality wishes ("make it better", "keep it sharp", "avoid clichés"). Rewrite guidance now converts weak verifiability into concrete checks; custom `criteria` overrides remain untouched.
+- **MAKE SUCCESS CHECKABLE base principle (P5-B2).** One added line in `BaseStrategy.getBaseSystemPrompt()` turns vague quality wishes into verifiable checks without raising vocabulary register. Existing plain-language behavior preserved.
+- **Optional `stretch` flag (P5-C1).** `optimize_prompt`, `ground_prompt`, and `compose_prompt` (plus A2A bodies) accept `stretch: true` to append a post-shaping ambition overlay ("ask for 10×, not 10%", "state what the old design cannot do"). Survives compact shaping; result echoes `stretch: true`; omitting it is byte-identical and fixture 45 asserts no overlay.
+- **`assumptions-first` task profile (P5-C2).** Eighth profile (`chat`, `code`, `document`): restate the goal in plain words, list the top three assumptions and what would prove each false, then proceed. Positive fixture 47; `list_tasks` now returns 8.
+- **`attack_premise` standalone tool (P5-D1/D2).** 25th MCP tool. Returns `premise: { restatedProblem, assumptions[], fatalFlawCandidates[], statedApproachCanProduceGoal, recommendedReframing, benchmarkReferences? }`. Optional `benchmark` (one source or array, same shape as `ground_prompt` sources) reuses pinned-source sanitization and grounding (`prepareGroundingSources`, `buildGroundingContext`), is recorded in `benchmarkUsed`/`benchmarkDropped`, is cited by label, and has its labels recorded structurally in `premise.benchmarkReferences`; no new retrieval path. Report-only / read-only tool; compose pre-stage deliberately deferred per the plan recommendation to keep compose's contract stable.
+- **`context_pressure` warning (P5-E2).** Deterministic warning derived from the existing curation log: emitted when rejected candidates exceed 2 or the curator uses ≥90% of the grounding budget (including pinned overflow). Attached to `optimize_prompt` / `ground_prompt` results, aggregated into `compose_prompt.warnings`, shown in the panel. No extra LLM call.
+- **Extended `agent-instructions` (P5-E1).** Now classifies two-way vs one-way doors, requires explicit human approval on one-way doors, states the three trust rungs, and requires an objective check for every automated step. Existing rules retained; fixture 48.
+- **`npm run test:habits`** (`tests/prompt-habits.mjs`) — deterministic, network-free battery using a fetch stub + local mock MCP endpoint: family resolver, warnings, verifiability criteria/override, stretch no-op/compact survival, assumptions-first + agent-instructions, synthetic context pressure wiring, attack_premise + benchmark grounding, and MCP wire surface. Added to `test:all`.
+- **New eval checks + fixtures 43–51:** `dimension_score_min/max`, `warnings_must_include/exclude`, `premise_must_contain`, `premise_can_produce_goal`, `premise_assumptions_min`, `benchmark_used_min`, `stretch`. Fixtures cover verifiability (vague + explicit), concrete-check principle, stretch flag, assumptions-first, agent doors, same-/rival-family warnings, and attack_premise with benchmark.
+
+### Documentation
+
+- README updated: 25 tools, 8 task profiles, 7 critique dimensions, unreleased-feature block, `attack_premise`, `stretch`, deterministic warnings, test:habits, 51 fixtures. Tool descriptions and A2A card updated.
+
 ## [1.18.0] — 2026-12-13
 
 **Phases 0, 1, and 4 of the expansion roadmap — pack consistency, task profiles, and currency maintenance.** Phase 3 is deliberately deferred. Additive: no tool removed or renamed; the one new tool is `list_tasks`.

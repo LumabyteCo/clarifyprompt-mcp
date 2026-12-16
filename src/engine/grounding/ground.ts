@@ -29,6 +29,8 @@ export interface GroundInputs {
   modeExplicit?: boolean;
   /** Explicit task profile (Phase 1) — forwarded to the optimize call. */
   task?: TaskProfileId;
+  /** Optional stretch-ambition overlay (Phase 5 C1) — forwarded to optimize. */
+  stretch?: boolean;
   cwd?: string;
   filePath?: string;
   fileLanguage?: string;
@@ -58,15 +60,20 @@ export interface GroundResult extends OptimizationResult {
 
 const MAX_BODY_CHARS = 4000;
 
-export async function groundPrompt(inputs: GroundInputs): Promise<GroundResult> {
-  if (!Array.isArray(inputs.sources) || inputs.sources.length === 0) {
-    throw new Error('ground_prompt requires at least one source. For automatic context curation, use optimize_prompt instead.');
-  }
+export interface PreparedGroundingSources {
+  cleaned: UserProvidedSource[];
+  dropped: GroundResult['droppedSources'];
+}
 
+/**
+ * Shared pinned-source sanitization for ground_prompt and attack_premise
+ * (Phase 5 D1/D2). Trims labels/bodies, drops empty bodies, caps each body at
+ * 4000 chars, and records original indexes for dropped sources.
+ */
+export function prepareGroundingSources(sources: UserProvidedSource[]): PreparedGroundingSources {
   const cleaned: UserProvidedSource[] = [];
   const dropped: GroundResult['droppedSources'] = [];
-
-  inputs.sources.forEach((s, i) => {
+  sources.forEach((s, i) => {
     const label = (s.label ?? '').toString().trim() || `Source ${i + 1}`;
     const body = (s.body ?? '').toString().trim();
     if (!body) {
@@ -79,6 +86,15 @@ export async function groundPrompt(inputs: GroundInputs): Promise<GroundResult> 
       kind: s.kind,
     });
   });
+  return { cleaned, dropped };
+}
+
+export async function groundPrompt(inputs: GroundInputs): Promise<GroundResult> {
+  if (!Array.isArray(inputs.sources) || inputs.sources.length === 0) {
+    throw new Error('ground_prompt requires at least one source. For automatic context curation, use optimize_prompt instead.');
+  }
+
+  const { cleaned, dropped } = prepareGroundingSources(inputs.sources);
 
   if (cleaned.length === 0) {
     throw new Error(`ground_prompt: all ${inputs.sources.length} provided source(s) were empty. Provide at least one non-empty body.`);
@@ -92,6 +108,7 @@ export async function groundPrompt(inputs: GroundInputs): Promise<GroundResult> 
     mode: inputs.mode,
     modeExplicit: inputs.modeExplicit ?? (inputs.mode !== undefined),
     task: inputs.task,
+    stretch: inputs.stretch,
     cwd: inputs.cwd,
     filePath: inputs.filePath,
     fileLanguage: inputs.fileLanguage,

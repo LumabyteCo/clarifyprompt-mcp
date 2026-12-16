@@ -14,6 +14,7 @@ import { reconcileMode, getPromptShape, buildGroundingContext } from './groundin
 import { getMemoryStore } from '../memory/store.js';
 import type { MemoryMatch } from '../memory/types.js';
 import { getTaskProfile, type TaskProfileId } from './tasks.js';
+import { contextPressureWarning, type PromptWarning } from '../warnings.js';
 
 const VALID_CATEGORIES: Category[] = CATEGORIES.map(c => c.id);
 
@@ -30,6 +31,8 @@ export interface OptimizeRequest {
    * the MCP tool layer rejects them up front with a clear error.
    */
   task?: TaskProfileId;
+  /** Optional stretch-ambition overlay (Phase 5 C1). Default false. */
+  stretch?: boolean;
   enrichContext?: boolean;
   sessionId?: string;
   filePath?: string;
@@ -162,6 +165,7 @@ export class OptimizationEngine {
       platform,
       mode,
       task: taskProfile?.id,
+      stretch: request.stretch === true,
       enrichWithContext: enriched.enriched,
       contextSources: enriched.enriched ? [enriched.context] : undefined,
       webSearchSources: enriched.enriched ? enriched.sources : undefined,
@@ -192,6 +196,14 @@ export class OptimizationEngine {
 
     const processingTimeMs = Date.now() - startTime;
     const shape = getPromptShape(bundle, analysis?.intent);
+
+    // Deterministic warnings (Phase 5 E2): derived from the curator's existing
+    // log only — no extra LLM call, no change to the prompt.
+    const warnings: PromptWarning[] = [];
+    if (strategy instanceof BaseStrategy && strategy.lastCuration) {
+      const pressure = contextPressureWarning(strategy.lastCuration);
+      if (pressure) warnings.push(pressure);
+    }
 
     // Record into session ring buffer (fast path for same-session retrieval).
     getSessionStore().recordOptimization(sessionId, {
@@ -249,6 +261,8 @@ export class OptimizationEngine {
         platform,
         mode,
         ...(taskProfile ? { task: taskProfile.id } : {}),
+        ...(request.stretch ? { stretch: true } : {}),
+        ...(warnings.length ? { warnings } : {}),
         input: {
           originalPrompt: request.prompt,
           autoDetectedCategory: autoDetected,
@@ -276,6 +290,8 @@ export class OptimizationEngine {
       mode,
       modeSource: modeChoice.source,
       ...(taskProfile ? { task: taskProfile.id } : {}),
+      ...(request.stretch ? { stretch: true } : {}),
+      ...(warnings.length ? { warnings } : {}),
       context: enriched.enriched
         ? { enriched: true, sources: enriched.sources }
         : undefined,

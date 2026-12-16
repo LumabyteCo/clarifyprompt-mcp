@@ -1,0 +1,15 @@
+name: compose-judge-rival-family-no-warning
+description: 'Phase 5 (A1): compose_prompt emits no judge_same_family warning when the judge comes from a different family than the author.'
+tags: [compose, judge, warnings, regression]
+input:
+  tool: compose_prompt
+  prompt: 'write a function that returns the current ISO timestamp'
+  pre_clarify: never
+  post_critique: true
+  auto_revise: false
+  optimize_model: qwen2.5-coder:7b-instruct-q4_K_M
+  critique_model: gpt-4o-mini
+  skip_intent_resolution: true
+expected:
+  warnings_must_exclude: ['judge_same_family']
+  no_error: true

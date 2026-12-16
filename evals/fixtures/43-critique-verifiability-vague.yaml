@@ -1,0 +1,13 @@
+name: critique-verifiability-vague
+description: 'Phase 5 (B1): the default judge includes a 7th dimension, verifiability. A prompt made of vague quality wishes ("keep it sharp", "avoid clichés") scores low on verifiability and still gets a rewrite.'
+tags: [critique, verifiability, judge, regression]
+input:
+  tool: critique_prompt
+  prompt: 'Make this landing page copy better. Keep it sharp, avoid clichés, and make it pop.'
+  revise_threshold: 8
+expected:
+  dimensions_min: 7
+  dimension_must_include: ['clarity', 'verifiability', 'plain_language']
+  dimension_score_max: { verifiability: 6 }
+  improved_prompt_present: true
+  no_error: true

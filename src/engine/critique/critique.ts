@@ -2,8 +2,8 @@
  * critique_prompt — LLM-as-judge for a prompt.
  *
  * Scores a candidate prompt across N dimensions (clarity, specificity,
- * intent-alignment, format-fitness, length-appropriateness, plain-language
- * by default; caller-customizable). Returns per-dimension 0–10 scores + rationales,
+ * intent-alignment, format-fitness, length-appropriateness, plain-language,
+ * verifiability by default; caller-customizable). Returns per-dimension 0–10 scores + rationales,
  * an overall score, a verdict (`accept`, `revise`, `reject`), and — when
  * the score is below `revise_threshold` — an improved rewrite the caller
  * can use as a drop-in replacement.
@@ -43,7 +43,7 @@ export interface CritiqueInputs {
   fileLanguage?: string;
   fileExcerpt?: string;
   userLocale?: string;
-  /** Override the default 6 criteria. Leave undefined for the standard set. */
+  /** Override the default 7 criteria. Leave undefined for the standard set. */
   criteria?: CritiqueCriterion[];
   /**
    * Overall score below this triggers the "improved" rewrite pass.
@@ -88,13 +88,14 @@ export interface CritiqueResult {
   };
 }
 
-const DEFAULT_CRITERIA: CritiqueCriterion[] = [
+export const DEFAULT_CRITERIA: CritiqueCriterion[] = [
   { name: 'clarity',                description: 'Is the ask unambiguous? Could two readers interpret it the same way?' },
   { name: 'specificity',            description: 'Does it pin down concrete details (audience, format, scope, constraints) instead of leaving them implicit?' },
   { name: 'intent_alignment',       description: 'Does the prompt match what the user actually wants to achieve? (If an originalPrompt is provided, judge whether the rewrite preserved its intent.)' },
   { name: 'format_fitness',         description: 'Is the requested output format appropriate for the platform/category and downstream use?' },
   { name: 'length_appropriateness', description: 'Is the prompt the right length — neither vague-and-too-short nor padded-and-too-long?' },
   { name: 'plain_language',         description: 'Does the prompt use common, everyday words? Penalize needlessly formal or rare vocabulary where a simpler word carries the same meaning.' },
+  { name: 'verifiability',          description: 'Does the prompt state observable, binary acceptance checks the result can be verified against (pass/fail criteria), or only vague quality wishes like "make it better", "keep it sharp", "avoid clichés"?' },
 ];
 
 const DEFAULT_REVISE_THRESHOLD = 7.0;
@@ -223,6 +224,7 @@ Output STRICT JSON:
 Rules:
 - Preserve the user's underlying intent. Do not change WHAT they're asking for.
 - Apply EVERY suggestion from dimensions whose score is below 7.
+- When verifiability is weak, replace vague quality wishes with concrete, observable pass/fail checks or acceptance criteria the result can be verified against.
 - Keep length appropriate to the category — don't pad.
 - Prefer common, everyday words; do not raise the register of the user's language.
 - "improvements" is a short list of human-readable edits actually made.

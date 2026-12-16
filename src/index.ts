@@ -22,6 +22,7 @@ import { buildElicitationForm, applyElicitedAnswers } from "./engine/clarificati
 import { groundPrompt } from "./engine/grounding/ground.js";
 import { critiquePrompt } from "./engine/critique/critique.js";
 import { composePrompt } from "./engine/composition/compose.js";
+import { attackPremise } from "./engine/premise/attack.js";
 import { TASK_PROFILE_IDS, isTaskProfileId, listTaskProfiles, type TaskProfileId } from "./engine/optimization/tasks.js";
 import { startTransport } from "./transport.js";
 
@@ -121,6 +122,9 @@ const OPTIMIZATION_OUT = z.object({
   analysis: ANALYSIS_OUT,
   context: LOOSE,
   bundle: z.unknown(),
+  task: z.string(),
+  stretch: z.boolean(),
+  warnings: z.array(LOOSE),
 }).partial().passthrough();
 
 const CATEGORIES_OUT = z.object({ categories: z.array(LOOSE) }).partial().passthrough();
@@ -259,6 +263,15 @@ const COMPOSE_OUT = z.object({
   critique: CRITIQUE_OUT,
   revised: z.boolean(),
   iterations: z.number(),
+  warnings: z.array(LOOSE),
+}).partial().passthrough();
+
+const PREMISE_ATTACK_OUT = z.object({
+  premise: LOOSE,
+  benchmarkUsed: z.array(LOOSE),
+  benchmarkDropped: z.array(LOOSE),
+  model: z.string(),
+  latencyMs: z.number(),
 }).partial().passthrough();
 
 // --- Server factory (1.11.0) -------------------------------------------------
@@ -290,6 +303,7 @@ server.registerTool(
     platform: z.string().optional().describe("Target platform ID (e.g. midjourney, dall-e, veo, runway, suno, claude, cursor, or a custom platform ID). Uses category default when omitted."),
     mode: MODE_ENUM.optional().describe("Output mode. When omitted, the engine uses the analyzer's intent-derived recommendation (e.g. production-code → technical, quick-draft → concise). When passed, user choice wins."),
     task: z.string().optional().describe(`Optional task profile that shapes WHAT the compiled prompt must instruct (independent of platform dialect): ${TASK_IDS_HINT}. Explicit-only — never auto-inferred. See list_tasks for descriptions.`),
+    stretch: z.boolean().optional().default(false).describe("Optional stretch-ambition overlay (Phase 5): ask for 10×, not 10% — set a target that forces abandoning the safe path and state what the old design cannot do. Appended after shaping so compact models keep it. Default false → byte-identical behavior."),
     enrich_context: z.boolean().optional().default(false).describe("Use web search for context enrichment (Tavily/Brave/Serper/SerpAPI/Exa/SearXNG). Results merge into the single Grounding Context block."),
     session_id: z.string().optional().describe("Session ID to stitch related optimizations so the engine can reuse accepted prior outputs as few-shot examples. Auto-generated when omitted."),
     file_path: z.string().optional().describe("Active file path — infers language and grounds the rewrite"),
@@ -313,6 +327,7 @@ server.registerTool(
       mode: args.mode,
       modeExplicit: args.mode !== undefined,
       task: args.task as TaskProfileId | undefined,
+      stretch: args.stretch,
       enrichContext: args.enrich_context,
       sessionId: args.session_id,
       filePath: args.file_path,
@@ -412,7 +427,7 @@ server.registerTool(
   "list_tasks",
   {
     title: "List task profiles",
-    description: "List the optional task profiles. A task profile shapes WHAT the compiled prompt must instruct (OCR extraction, transcription, vector/SVG illustration, grounded RAG answering, retrieval-query rewrite, agent instructions), independent of which platform dialect it targets. Task profiles are explicit-only: pass `task` to optimize_prompt / ground_prompt / compose_prompt.",
+    description: "List the optional task profiles. A task profile shapes WHAT the compiled prompt must instruct (OCR extraction, transcription, vector/SVG illustration, grounded RAG answering, retrieval-query rewrite, agent instructions, assumptions-first restatement, 3D asset briefs), independent of which platform dialect it targets. Task profiles are explicit-only: pass `task` to optimize_prompt / ground_prompt / compose_prompt.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     outputSchema: TASKS_OUT,
     inputSchema: {},
@@ -1145,6 +1160,7 @@ server.registerTool(
       platform: z.string().optional(),
       mode: MODE_ENUM.optional(),
       task: z.string().optional().describe(`Optional task profile (${TASK_IDS_HINT}). Explicit-only; invalid ids return a clear error.`),
+      stretch: z.boolean().optional().default(false).describe("Optional stretch-ambition overlay: ask for 10×, not 10% — appended after shaping so compact models keep it. Default false."),
       cwd: z.string().optional(),
       file_path: z.string().optional(),
       file_language: z.string().optional(),
@@ -1169,6 +1185,7 @@ server.registerTool(
         mode: args.mode,
         modeExplicit: args.mode !== undefined,
         task: args.task as TaskProfileId | undefined,
+        stretch: args.stretch,
         cwd: args.cwd,
         filePath: args.file_path,
         fileLanguage: args.file_language,
@@ -1193,7 +1210,7 @@ server.registerTool(
   "critique_prompt",
   {
     title: "Critique a prompt (LLM-as-judge)",
-    description: "LLM-as-judge for a prompt. Scores it 0–10 across 6 default dimensions (clarity, specificity, intent_alignment, format_fitness, length_appropriateness, plain_language) — or your own custom criteria — and returns per-dimension rationale + concrete suggestions, an overall score, and a verdict (`accept` / `revise` / `reject`). When the score is below `revise_threshold` (default 7.0), the tool also returns an `improvedPrompt` you can use as a drop-in replacement. Use it pre-flight (is this prompt good enough for the expensive model?), postmortem (was the prompt the cause of a bad output?), or to A/B-pick the best of N optimization variants. Pass `original_prompt` when critiquing an optimized version so the judge can verify intent was preserved.",
+    description: "LLM-as-judge for a prompt. Scores it 0–10 across 7 default dimensions (clarity, specificity, intent_alignment, format_fitness, length_appropriateness, plain_language, verifiability) — or your own custom criteria — and returns per-dimension rationale + concrete suggestions, an overall score, and a verdict (`accept` / `revise` / `reject`). The verifiability dimension checks whether the prompt states observable pass/fail acceptance criteria instead of vague quality wishes. When the score is below `revise_threshold` (default 7.0), the tool also returns an `improvedPrompt` you can use as a drop-in replacement. Use it pre-flight (is this prompt good enough for the expensive model?), postmortem (was the prompt the cause of a bad output?), or to A/B-pick the best of N optimization variants. Pass `original_prompt` when critiquing an optimized version so the judge can verify intent was preserved. For independent review, run the judge on a model from a different family than the author — compose_prompt warns when it is not.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     outputSchema: CRITIQUE_OUT,
     inputSchema: {
@@ -1208,7 +1225,7 @@ server.registerTool(
       criteria: z.array(z.object({
         name: z.string().describe("Short snake_case identifier."),
         description: z.string().describe("One sentence explaining what this dimension measures."),
-      })).optional().describe("Override the default 6 criteria. Up to ~8 dimensions; more bloats the judge call."),
+      })).optional().describe("Override the default 7 criteria. Up to ~8 dimensions; more bloats the judge call."),
       revise_threshold: z.number().min(0).max(10).optional().default(7.0).describe("Overall score below this triggers the rewrite pass. Default 7.0."),
       skip_rewrite: z.boolean().optional().default(false).describe("Skip the rewrite pass even when below threshold (faster; just returns scores)."),
     },
@@ -1231,13 +1248,51 @@ server.registerTool(
   }
 );
 
+// --- Premise attack (Phase 5 D1/D2) ---
+
+server.registerTool(
+  "attack_premise",
+  {
+    title: "Attack the premise before drafting",
+    description: "Test whether solving the problem AS STATED can produce the user's real goal — before any prompt is drafted. Returns a `premise` object: restated problem, assumptions, fatal-flaw candidates, whether the stated approach can produce the goal, and a recommended reframing. Optional `benchmark` sources (a checklist or proven standard, same shape as ground_prompt's `sources`) are pinned and the attack is judged against them; no new retrieval path. Use this before compose_prompt on high-stakes or possibly wrong-framed requests.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    outputSchema: PREMISE_ATTACK_OUT,
+    inputSchema: {
+      prompt: z.string().describe("The problem/request as currently stated."),
+      benchmark: z.union([
+        z.object({
+          label: z.string().describe("Human-facing heading for the benchmark/checklist."),
+          body: z.string().describe("The checklist or proven standard. Capped at 4000 chars."),
+          kind: z.string().optional().describe("Optional categorization (e.g. 'checklist', 'standard')."),
+        }),
+        z.array(z.object({
+          label: z.string().describe("Human-facing heading for the benchmark/checklist."),
+          body: z.string().describe("The checklist or proven standard. Capped at 4000 chars."),
+          kind: z.string().optional(),
+        })).min(1),
+      ]).optional().describe("Optional benchmark/checklist source(s) to judge the premise against. Accepts one source or an array (same shape as ground_prompt sources)."),
+    },
+  },
+  async (args) => {
+    try {
+      const result = await attackPremise({
+        prompt: args.prompt,
+        benchmark: args.benchmark,
+      });
+      return ok(result as unknown as Payload);
+    } catch (err) {
+      return fail({ error: (err as Error).message });
+    }
+  }
+);
+
 // --- Composition (1.4.0) — the canonical pipeline ---
 
 server.registerTool(
   "compose_prompt",
   {
     title: "Compose the full pipeline",
-    description: "Run the canonical ClarifyPrompt pipeline in ONE call: clarify (optional pre-stage) → ground OR optimize (core) → critique (optional post-stage) → optional auto-revise. Use this when you want the four-tool happy path without orchestrating five round-trips. Short-circuits if `pre_clarify` surfaces questions — caller answers and re-calls. When `sources` is non-empty the chain takes the strict ground_prompt branch; otherwise it goes through optimize_prompt. When `auto_revise` is true and critique returns a non-accept verdict with an improved rewrite, `final_prompt` is the rewrite. The `stages` array is a per-call audit log so callers can see exactly what ran.",
+    description: "Run the canonical ClarifyPrompt pipeline in ONE call: clarify (optional pre-stage) → ground OR optimize (core) → critique (optional post-stage) → optional auto-revise. Use this when you want the four-tool happy path without orchestrating five round-trips. Short-circuits if `pre_clarify` surfaces questions — caller answers and re-calls. When `sources` is non-empty the chain takes the strict ground_prompt branch; otherwise it goes through optimize_prompt. When `auto_revise` is true and critique returns a non-accept verdict with an improved rewrite, `final_prompt` is the rewrite. The `stages` array is a per-call audit log so callers can see exactly what ran. For independent review, set `critique_model` to a model from a different family than `optimize_model`; if judge and author share a family, the result carries a deterministic `judge_same_family` warning in `warnings` (the engine warns, never silently switches models). `warnings` can also carry `context_pressure` when the curator rejects many candidates or uses ≥90% of the budget.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     // Both meta formats, exactly as ext-apps' registerAppTool emits them:
     // nested `ui.resourceUri` is the modern form; flat "ui/resourceUri" keeps
@@ -1260,7 +1315,7 @@ server.registerTool(
     critique_criteria: z.array(z.object({
       name: z.string(),
       description: z.string(),
-    })).optional().describe("Override the default 6 critique criteria."),
+    })).optional().describe("Override the default 7 critique criteria (including verifiability)."),
     auto_revise: z.boolean().optional().default(false)
       .describe("When true AND post_critique is true AND verdict !== 'accept' AND there's an improvedPrompt: `final_prompt` becomes the rewritten version instead of the raw optimization."),
     max_iterations: z.number().int().min(1).max(5).optional().default(1)
@@ -1270,11 +1325,12 @@ server.registerTool(
     optimize_model: z.string().optional()
       .describe("Override the LLM model for the optimize/ground core stage."),
     critique_model: z.string().optional()
-      .describe("Override the LLM model for the critique judge AND rewrite."),
+      .describe("Override the LLM model for the critique judge AND rewrite. Prefer a model from a different family than optimize_model for independent review; compose returns a `judge_same_family` warning when they match."),
     category: CATEGORY_ENUM.optional(),
     platform: z.string().optional(),
     mode: MODE_ENUM.optional(),
     task: z.string().optional().describe(`Optional task profile forwarded to the ground/optimize core stage (${TASK_IDS_HINT}). Explicit-only; invalid ids return a clear error.`),
+    stretch: z.boolean().optional().default(false).describe("Optional stretch-ambition overlay: ask for 10×, not 10% — appended after shaping so compact models keep it. Default false → byte-identical behavior."),
     enrich_context: z.boolean().optional().default(false),
     session_id: z.string().optional(),
     file_path: z.string().optional(),
@@ -1324,6 +1380,7 @@ server.registerTool(
       mode: args.mode,
       modeExplicit: args.mode !== undefined,
       task: args.task as TaskProfileId | undefined,
+      stretch: args.stretch,
       enrichContext: args.enrich_context,
       sessionId: args.session_id,
       filePath: args.file_path,

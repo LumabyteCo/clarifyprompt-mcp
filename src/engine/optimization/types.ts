@@ -1,6 +1,7 @@
 import type { Category, Mode } from '../config/categories.js';
 import type { ContextBundle, Intent } from '../context/types.js';
 import type { TaskProfileId } from './tasks.js';
+import type { PromptWarning } from '../warnings.js';
 
 export interface AcceptedExampleRef {
   id: string;
@@ -27,6 +28,8 @@ export interface OptimizationContext {
   mode: Mode;
   /** Explicit task profile (Phase 1). Rendered after prompt shaping so it survives compact budgets. */
   task?: TaskProfileId;
+  /** Optional stretch-ambition overlay (Phase 5 C1). Default off; appended post-shaping. */
+  stretch?: boolean;
   enrichWithContext?: boolean;
   contextSources?: string[];
   webSearchSources?: string[];
@@ -63,6 +66,10 @@ export interface OptimizationResult {
   modeSource?: 'user' | 'analyzer' | 'default';
   /** Echoes the task profile actually applied (omitted when none was requested). */
   task?: TaskProfileId;
+  /** Echoes the stretch flag when true (omitted when default/false). */
+  stretch?: boolean;
+  /** Deterministic warnings (judge independence, context pressure). Omitted when empty. */
+  warnings?: PromptWarning[];
   context?: {
     enriched: boolean;
     sources: string[];

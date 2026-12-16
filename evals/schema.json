@@ -51,7 +51,7 @@
       "additionalProperties": false,
       "description": "Args passed to the MCP tool under test. Defaults to optimize_prompt; set `tool` to target another tool. `prompt` is required for optimize/clarify/ground/critique/compose; memory_search uses `query` instead.",
       "properties": {
-        "tool": { "type": "string", "enum": ["optimize_prompt", "clarify_with_user", "ground_prompt", "critique_prompt", "compose_prompt", "memory_search", "memory_remember", "memory_forget", "memory_list_facts", "inspect_context"], "description": "Which MCP tool to invoke. Default: optimize_prompt." },
+        "tool": { "type": "string", "enum": ["optimize_prompt", "clarify_with_user", "ground_prompt", "critique_prompt", "compose_prompt", "attack_premise", "memory_search", "memory_remember", "memory_forget", "memory_list_facts", "inspect_context"], "description": "Which MCP tool to invoke. Default: optimize_prompt." },
         "prompt": { "type": "string" },
         "query": { "type": "string", "description": "memory_search: the search query." },
         "kinds": { "type": "array", "items": { "type": "string", "enum": ["fact", "outcome", "pack_chunk", "optimization"] }, "description": "memory_search: which memory kinds to search." },
@@ -60,6 +60,15 @@
         "platform": { "type": "string" },
         "mode": { "type": "string", "enum": ["concise", "detailed", "structured", "step-by-step", "bullet-points", "technical", "simple"] },
         "skip_intent_resolution": { "type": "boolean" },
+        "task": { "type": "string", "description": "Optional explicit task profile id." },
+        "stretch": { "type": "boolean", "description": "Optional stretch-ambition overlay (default false)." },
+        "benchmark": {
+          "oneOf": [
+            { "$ref": "#/properties/input/properties/sources/items" },
+            { "type": "array", "minItems": 1, "items": { "$ref": "#/properties/input/properties/sources/items" } }
+          ],
+          "description": "attack_premise: optional benchmark/checklist source(s)."
+        },
         "user_pinned_instructions": { "type": "string" },
         "user_locale": { "type": "string" },
         "force": { "type": "boolean", "description": "clarify_with_user: always generate questions even when the analyzer is highly confident." },
@@ -150,6 +159,8 @@
         "overall_score_max": { "type": "number", "minimum": 0, "maximum": 10, "description": "critique_prompt: overallScore must be at most this." },
         "dimensions_min": { "type": "integer", "minimum": 0, "description": "critique_prompt: at least N dimensions must be returned." },
         "dimension_must_include": { "type": "array", "items": { "type": "string" }, "description": "critique_prompt: every listed dimension name must appear in result.dimensions." },
+        "dimension_score_max": { "type": "object", "additionalProperties": { "type": "number" }, "description": "critique_prompt: max score per named dimension." },
+        "dimension_score_min": { "type": "object", "additionalProperties": { "type": "number" }, "description": "critique_prompt: min score per named dimension." },
         "improved_prompt_present": { "type": "boolean", "description": "critique_prompt: when true, result.improvedPrompt must be a non-empty string." },
         "improved_prompt_absent": { "type": "boolean", "description": "critique_prompt: when true, result.improvedPrompt must be absent." },
         "stages_must_include": { "type": "array", "items": { "type": "string", "enum": ["clarify", "ground", "optimize", "critique", "revise"] }, "description": "compose_prompt: every named stage must appear in result.stages." },
@@ -161,7 +172,14 @@
         "count_min": { "type": "integer", "minimum": 0, "description": "memory_search: result.count must be at least this." },
         "count_max": { "type": "integer", "minimum": 0, "description": "memory_search: result.count must be at most this." },
         "top_result_must_contain": { "type": "array", "items": { "type": "string" }, "description": "memory_search: result.results[0].content must contain all listed substrings." },
-        "top_result_kind": { "type": "string", "enum": ["fact", "outcome", "pack_chunk", "optimization"], "description": "memory_search: result.results[0].kind must equal this." }
+        "top_result_kind": { "type": "string", "enum": ["fact", "outcome", "pack_chunk", "optimization"], "description": "memory_search: result.results[0].kind must equal this." },
+        "warnings_must_include": { "type": "array", "items": { "type": "string" }, "description": "Result warnings must include every listed code." },
+        "warnings_must_exclude": { "type": "array", "items": { "type": "string" }, "description": "Result warnings must include none of the listed codes." },
+        "premise_must_contain": { "type": "array", "items": { "type": "string" }, "description": "attack_premise: substrings that must appear in JSON.stringify(result.premise)." },
+        "premise_can_produce_goal": { "type": "boolean", "description": "attack_premise: result.premise.statedApproachCanProduceGoal must equal this." },
+        "premise_assumptions_min": { "type": "integer", "minimum": 0, "description": "attack_premise: at least N assumptions returned." },
+        "benchmark_used_min": { "type": "integer", "minimum": 0, "description": "attack_premise: at least N benchmark sources recorded in benchmarkUsed." },
+        "stretch": { "type": "boolean", "description": "Whether the result echoed stretch=true." }
       }
     }
   }

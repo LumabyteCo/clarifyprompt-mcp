@@ -100,6 +100,8 @@ const REQUIRED_TOOLS = [
   'load_knowledge_pack', 'list_packs', 'unload_pack',
   // 1.4+ (4 new tools)
   'clarify_with_user', 'ground_prompt', 'critique_prompt', 'compose_prompt',
+  // Phase 5 (1 new tool)
+  'attack_premise',
 ];
 
 sep(`D1: server advertises ${EXPECTED_VERSION} and the full tool surface (${REQUIRED_TOOLS.length} required)`);

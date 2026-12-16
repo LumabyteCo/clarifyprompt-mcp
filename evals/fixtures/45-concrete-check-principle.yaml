@@ -1,0 +1,12 @@
+name: concrete-check-principle
+description: 'Phase 5 (B2): the base system prompt carries MAKE SUCCESS CHECKABLE (vague quality wishes become verifiable checks); the stretch overlay is absent when the flag defaults off.'
+tags: [compose, verifiability, principle, regression]
+input:
+  prompt: 'Write a welcome email for our new project-management app.'
+  category: chat
+  mode: detailed
+  skip_intent_resolution: true
+expected:
+  system_prompt_must_contain: ['MAKE SUCCESS CHECKABLE']
+  system_prompt_must_not_contain: ['Stretch ambition']
+  no_error: true

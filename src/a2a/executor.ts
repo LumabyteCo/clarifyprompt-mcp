@@ -160,6 +160,7 @@ export class ClarifyPromptExecutor implements AgentExecutor {
         platform: typeof params.platform === "string" ? params.platform : undefined,
         category: typeof params.category === "string" ? (params.category as Category) : undefined,
         task: isTaskProfileId(params.task) ? params.task : undefined,
+        stretch: params.stretch === true,
         postCritique: params.post_critique === true,
         autoRevise: params.auto_revise === true,
         maxIterations: typeof params.max_iterations === "number" ? params.max_iterations : undefined,

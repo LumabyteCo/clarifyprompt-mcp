@@ -1,0 +1,14 @@
+name: task-assumptions-first
+description: 'Phase 5 (C2): assumptions-first task profile restates the goal, lists the top three assumptions, and names what would falsify each before proceeding.'
+tags: [task, assumptions-first, regression]
+input:
+  prompt: 'Plan the migration of our billing system to a new provider.'
+  category: chat
+  task: assumptions-first
+  mode: structured
+  skip_intent_resolution: true
+expected:
+  category: chat
+  task: assumptions-first
+  system_prompt_must_contain: ['Task Profile: ASSUMPTIONS FIRST', 'top three assumptions', 'prove it false']
+  no_error: true

@@ -1,0 +1,19 @@
+name: critique-verifiability-explicit
+description: 'Phase 5 (B1): a prompt with explicit, observable, binary acceptance checks scores well on verifiability.'
+tags: [critique, verifiability, judge, regression]
+input:
+  tool: critique_prompt
+  prompt: |
+    Write a 120-word product blurb for a reusable stainless-steel water bottle.
+    Audience: commuters aged 25-40. Format: one paragraph, no emojis.
+    Acceptance checks: (1) the first sentence names the product and the main benefit;
+    (2) the blurb states the bottle keeps drinks cold for 24 hours and holds 750 ml;
+    (3) it says the lid is leak-proof and dishwasher-safe;
+    (4) it contains no superlatives like "best" or "world's greatest".
+  skip_rewrite: true
+expected:
+  dimensions_min: 7
+  dimension_must_include: ['verifiability']
+  dimension_score_min: { verifiability: 7 }
+  improved_prompt_absent: true
+  no_error: true

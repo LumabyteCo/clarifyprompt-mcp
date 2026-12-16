@@ -1,0 +1,19 @@
+name: attack-premise-benchmark
+description: 'Phase 5 (D1/D2): attack_premise returns the structured premise assessment and grounds the attack in a pinned benchmark checklist — the returned premise references the checklist label (structurally via premise.benchmarkReferences) and records the pinned source in benchmarkUsed.'
+tags: [attack-premise, benchmark, regression]
+input:
+  tool: attack_premise
+  prompt: 'We need to rank #1 on Google for "best CRM" in one week by publishing one 8,000-word article.'
+  benchmark:
+    label: SEO content checklist
+    kind: checklist
+    body: |
+      1. Do not promise rankings on a fixed timeline.
+      2. Answer the searcher's question in the first 80 words.
+      3. Support every comparison with a primary source.
+      4. Update the page when search intent changes.
+expected:
+  benchmark_used_min: 1
+  premise_must_contain: ['SEO content checklist']
+  premise_assumptions_min: 1
+  no_error: true

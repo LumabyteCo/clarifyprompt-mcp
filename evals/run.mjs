@@ -218,6 +218,17 @@ const CHECK_WEIGHTS = {
   revised: 1.5,
   iterations_min: 1.5,
   iterations_max: 1.0,
+  warnings_must_include: 1.5,
+  warnings_must_exclude: 1.5,
+  // attack_premise checks
+  premise_must_contain: 2.0,
+  premise_can_produce_goal: 2.0,
+  premise_assumptions_min: 1.0,
+  benchmark_used_min: 1.5,
+  // Phase 5 checks
+  dimension_score_max: 1.5,
+  dimension_score_min: 1.5,
+  stretch: 1.5,
   // M1 per-stage model verification
   optimization_model_eq: 1.5,
   critique_model_eq: 1.5,
@@ -390,6 +401,20 @@ function scoreCheck(name, expected, actual, opts = {}) {
       const missing = expected.filter((needle) => !names.includes(String(needle).toLowerCase()));
       return { passed: missing.length === 0, detail: missing.length === 0 ? `dims present: ${names.join(',')}` : `missing dim(s): ${missing.join(', ')}` };
     }
+    case 'dimension_score_max':
+    case 'dimension_score_min': {
+      const dims = Array.isArray(actual) ? actual : [];
+      const entries = Object.entries(expected || {});
+      const problems = [];
+      const isMax = name === 'dimension_score_max';
+      for (const [dimName, bound] of entries) {
+        const d = dims.find((x) => String(x?.name || '').toLowerCase() === String(dimName).toLowerCase());
+        const score = typeof d?.score === 'number' ? d.score : NaN;
+        const ok = Number.isFinite(score) && (isMax ? score <= Number(bound) : score >= Number(bound));
+        if (!ok) problems.push(`${dimName}=${Number.isFinite(score) ? score : 'missing'} (expected ${isMax ? '≤' : '≥'} ${bound})`);
+      }
+      return { passed: problems.length === 0, detail: problems.length === 0 ? `scores satisfy ${entries.length} bound(s)` : problems.join('; ') };
+    }
     case 'improved_prompt_present': {
       const present = !!(actual && String(actual).trim());
       const want = !!expected;
@@ -429,6 +454,44 @@ function scoreCheck(name, expected, actual, opts = {}) {
       const n = typeof actual === 'number' ? actual : 0;
       const pass = n <= expected;
       return { passed: pass, detail: pass ? `iterations=${n} ≤ ${expected}` : `expected iterations ≤${expected}, got ${n}` };
+    }
+    case 'warnings_must_include':
+    case 'warnings_must_exclude': {
+      const codes = Array.isArray(actual)
+        ? actual.map((w) => typeof w === 'string' ? w : String(w?.code || '')).filter(Boolean)
+        : [];
+      const include = name === 'warnings_must_include';
+      const hits = expected.filter((needle) => codes.includes(String(needle)));
+      const pass = include ? hits.length === expected.length : hits.length === 0;
+      return {
+        passed: pass,
+        detail: include
+          ? (pass ? `warnings include: ${hits.join(', ')}` : `missing warning(s): ${expected.filter((n) => !codes.includes(String(n))).join(', ')}; got: ${codes.join(', ') || '(none)'}`)
+          : (pass ? `warnings exclude all ${expected.length}` : `unexpected warning(s): ${hits.join(', ')}`),
+      };
+    }
+    case 'premise_must_contain': {
+      const haystack = JSON.stringify(actual || {}).toLowerCase();
+      const missing = expected.filter((needle) => !haystack.includes(String(needle).toLowerCase()));
+      return { passed: missing.length === 0, detail: missing.length === 0 ? `all ${expected.length} found in premise` : `missing in premise: ${missing.join(', ')}` };
+    }
+    case 'premise_can_produce_goal': {
+      const pass = !!actual === !!expected;
+      return { passed: pass, detail: pass ? `statedApproachCanProduceGoal=${!!actual}` : `expected ${!!expected}, got ${!!actual}` };
+    }
+    case 'premise_assumptions_min': {
+      const n = Array.isArray(actual) ? actual.length : 0;
+      const pass = n >= expected;
+      return { passed: pass, detail: pass ? `${n} ≥ ${expected} assumptions` : `expected ≥${expected} assumptions, got ${n}` };
+    }
+    case 'benchmark_used_min': {
+      const n = Array.isArray(actual) ? actual.length : 0;
+      const pass = n >= expected;
+      return { passed: pass, detail: pass ? `${n} ≥ ${expected} benchmark source(s)` : `expected ≥${expected} benchmark source(s), got ${n}` };
+    }
+    case 'stretch': {
+      const pass = !!actual === !!expected;
+      return { passed: pass, detail: pass ? `stretch=${!!actual}` : `expected stretch=${!!expected}, got ${!!actual}` };
     }
     case 'optimization_model_eq':
     case 'critique_model_eq': {
@@ -510,6 +573,7 @@ function evaluateFixture(fixture, result, systemPrompt, tool) {
       case 'mode_source':                    actual = result.modeSource; break;
       case 'recommended_mode':               actual = result.analysis?.recommendedMode; break;
       case 'task':                           actual = isCompose ? result.optimization?.task : result.task; break;
+      case 'stretch':                        actual = isCompose ? (result.optimization?.stretch ?? result.grounding?.stretch) : result.stretch; break;
       case 'shape_budget':                   actual = result.shape?.systemPromptBudget; break;
       case 'shape_max_tokens_min':           actual = result.shape?.maxTokens; break;
       case 'shape_max_tokens_max':           actual = result.shape?.maxTokens; break;
@@ -537,7 +601,9 @@ function evaluateFixture(fixture, result, systemPrompt, tool) {
       case 'overall_score_min':              actual = isCompose ? result.critique?.overallScore : result.overallScore; break;
       case 'overall_score_max':              actual = isCompose ? result.critique?.overallScore : result.overallScore; break;
       case 'dimensions_min':                 actual = isCompose ? (result.critique?.dimensions || []) : (result.dimensions || []); break;
-      case 'dimension_must_include':         actual = isCompose ? (result.critique?.dimensions || []) : (result.dimensions || []); break;
+      case 'dimension_must_include':
+      case 'dimension_score_max':
+      case 'dimension_score_min':            actual = isCompose ? (result.critique?.dimensions || []) : (result.dimensions || []); break;
       case 'improved_prompt_present':        actual = isCompose ? result.critique?.improvedPrompt : result.improvedPrompt; break;
       case 'improved_prompt_absent':         actual = isCompose ? result.critique?.improvedPrompt : result.improvedPrompt; break;
       // compose_prompt
@@ -554,6 +620,13 @@ function evaluateFixture(fixture, result, systemPrompt, tool) {
       case 'git_branch_present':             actual = result.git; break;
       case 'final_prompt_must_contain':
       case 'final_prompt_must_not_contain':  actual = result.finalPrompt; break;
+      case 'warnings_must_include':
+      case 'warnings_must_exclude':          actual = result.warnings || result.optimization?.warnings || result.grounding?.warnings || []; break;
+      // attack_premise
+      case 'premise_must_contain':
+      case 'premise_can_produce_goal':       actual = key === 'premise_must_contain' ? (result.premise || {}) : result.premise?.statedApproachCanProduceGoal; break;
+      case 'premise_assumptions_min':        actual = result.premise?.assumptions || []; break;
+      case 'benchmark_used_min':             actual = result.benchmarkUsed || []; break;
       // memory_search
       case 'count_min':
       case 'count_max':                      actual = result.count; break;
