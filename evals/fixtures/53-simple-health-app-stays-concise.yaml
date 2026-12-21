@@ -1,0 +1,14 @@
+name: simple-request-stays-concise
+description: 'A "simple" app request must be analyzed as quick-draft/concise — not production-code/technical — and compile within the concise character budget.'
+tags: [complexity, analyzer, budget, regression]
+input:
+  prompt: 'build me a simple health app'
+  category: code
+  platform: claude
+expected:
+  intent: quick-draft
+  mode: concise
+  mode_source: analyzer
+  max_output_length: 500
+  no_placeholders: true
+  no_error: true

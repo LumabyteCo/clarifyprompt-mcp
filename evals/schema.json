@@ -143,6 +143,7 @@
           "description": "Substrings that must NOT appear in the rendered system prompt (read from the trace). Case-insensitive."
         },
         "no_error": { "type": "boolean", "description": "When true, result.error must be absent." },
+        "no_placeholders": { "type": "boolean", "description": "When true, the compiled prompt must contain no bracketed placeholders or fill-in slots." },
         "clarification_needed": { "type": "boolean", "description": "clarify_with_user: result.clarificationNeeded must equal this." },
         "min_questions": { "type": "integer", "minimum": 0, "description": "clarify_with_user: at least N questions returned." },
         "max_questions": { "type": "integer", "minimum": 0, "description": "clarify_with_user: at most N questions returned." },

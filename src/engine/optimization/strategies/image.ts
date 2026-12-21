@@ -17,11 +17,12 @@ Category: Image Generation
 ${context.platform ? `Target Platform: ${context.platform}` : ''}
 
 Image Prompt Optimization Principles:
-- Structure: Subject + Style + Details + Technical specs
-- Use evocative, descriptive language
-- Include artistic style references when relevant
-- Specify composition, lighting, and mood
-- Add negative prompt elements when helpful for the platform
+- Start from the user's subject and mood; keep them intact
+- Add only the concrete style, lighting, and composition cues that make the request work
+- State a technical cue only when the requested use needs it (for example, wide framing for a banner)
+- Do not state output resolution tiers or pixel sizes (1K/2K/4K) — those are API settings
+- Do not invent brand names, logos, on-screen text, slogans, or extra props unless the user asked for them
+- Use platform-native syntax only where the platform guidance calls for it
 
 ${this.composePlatformSection(platformInstructions)}
 
@@ -32,9 +33,9 @@ ${this.getModeInstructions(context.mode)}`;
     return `
 General Image Prompt Guidance:
 - Start with the main subject clearly stated
-- Add style descriptors (photorealistic, illustration, 3D render)
+- Add a few style descriptors that fit the request (photorealistic, illustration, 3D render)
 - Include mood and atmosphere (dramatic, peaceful, vibrant)
-- Specify technical quality (detailed, sharp, professional)
-- Add composition hints (close-up, wide shot, aerial view)`;
+- Add composition hints only when they serve the requested use
+- Keep the prompt concise; do not add text, brands, or props the user did not ask for`;
   }
 }

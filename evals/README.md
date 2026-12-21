@@ -68,6 +68,7 @@ Every key is optional. The harness only scores what you declare.
 | `max_reading_grade` | Flesch–Kincaid grade ceiling on `optimizedPrompt` (compose: `finalPrompt`). English-calibrated register-drift tripwire — don't use on non-English fixtures |
 | `grounding_sources_must_include` / `_must_exclude` | Each entry matches an exact source ID or a prefix (e.g. `memory:` matches `memory:fact:42`) |
 | `system_prompt_must_contain` | Substrings in the rendered system prompt (read from the trace) |
+| `no_placeholders` | When `true`, the compiled prompt contains no bracketed placeholders or fill-in slots |
 | `dimension_score_min` / `dimension_score_max` | Per-dimension score lower/upper bounds (`{ verifiability: 7 }`) |
 | `warnings_must_include` / `warnings_must_exclude` | Deterministic warning codes (`judge_same_family`, `context_pressure`) |
 | `premise_must_contain`, `premise_can_produce_goal`, `premise_assumptions_min` | `attack_premise` premise assertions |
@@ -122,7 +123,7 @@ The aggregate "average score" line in the summary is the unweighted mean of fixt
 
 ## CI integration (opt-in)
 
-The harness runs in GitHub Actions as a release gate when an `OPENAI_API_KEY` repo secret is configured. It uses `gpt-4o-mini` (roughly a cent per CI run on the current 51 fixtures). To enable on your fork:
+The harness runs in GitHub Actions as a release gate when an `OPENAI_API_KEY` repo secret is configured. It uses `gpt-4o-mini` (roughly a cent per CI run on the current 55 fixtures). To enable on your fork:
 
 1. Repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**
 2. Name: `OPENAI_API_KEY` · Value: an OpenAI API key with access to `gpt-4o-mini`

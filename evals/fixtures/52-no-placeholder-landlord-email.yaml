@@ -1,0 +1,11 @@
+name: no-placeholder-landlord-email
+description: 'An email with missing personal facts must compile to a sendable prompt — no bracketed placeholders, template variables, or fill-in slots — and stay within the text prompt budget.'
+tags: [placeholder, validation, hygiene, regression]
+input:
+  prompt: 'write an email to my landlord, the heating has been broken for 3 days'
+  category: document
+  platform: claude
+expected:
+  no_placeholders: true
+  max_output_length: 1200
+  no_error: true

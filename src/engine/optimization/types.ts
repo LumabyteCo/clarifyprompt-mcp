@@ -2,6 +2,7 @@ import type { Category, Mode } from '../config/categories.js';
 import type { ContextBundle, Intent } from '../context/types.js';
 import type { TaskProfileId } from './tasks.js';
 import type { PromptWarning } from '../warnings.js';
+import type { PromptValidation } from './validation.js';
 
 export interface AcceptedExampleRef {
   id: string;
@@ -70,6 +71,11 @@ export interface OptimizationResult {
   stretch?: boolean;
   /** Deterministic warnings (judge independence, context pressure). Omitted when empty. */
   warnings?: PromptWarning[];
+  /**
+   * Deterministic output validation (placeholders, length budget). Present
+   * only when at least one check failed after the cleanup pass.
+   */
+  validation?: PromptValidation;
   context?: {
     enriched: boolean;
     sources: string[];
@@ -115,6 +121,12 @@ export interface OptimizationResult {
     processingTimeMs: number;
     tokensUsed: number;
     strategy: string;
+    /** Characters in the compiled prompt. */
+    promptChars: number;
+    /** Rough token estimate for the compiled prompt (chars / 4). */
+    estimatedPromptTokens: number;
+    /** Character budget applied to this request. */
+    charBudget: number;
   };
 }
 

@@ -15,6 +15,8 @@ import { getMemoryStore } from '../memory/store.js';
 import type { MemoryMatch } from '../memory/types.js';
 import { getTaskProfile, type TaskProfileId } from './tasks.js';
 import { contextPressureWarning, type PromptWarning } from '../warnings.js';
+import { approxTokens } from './curator.js';
+import { promptCharBudget, validateOptimizedPrompt } from './validation.js';
 
 const VALID_CATEGORIES: Category[] = CATEGORIES.map(c => c.id);
 
@@ -196,6 +198,10 @@ export class OptimizationEngine {
 
     const processingTimeMs = Date.now() - startTime;
     const shape = getPromptShape(bundle, analysis?.intent);
+    const charBudget = promptCharBudget(mode, category, request.prompt.length);
+    const validation = strategyError
+      ? undefined
+      : validateOptimizedPrompt(optimizedPrompt, { budgetChars: charBudget });
 
     // Deterministic warnings (Phase 5 E2): derived from the curator's existing
     // log only — no extra LLM call, no change to the prompt.
@@ -263,6 +269,7 @@ export class OptimizationEngine {
         ...(taskProfile ? { task: taskProfile.id } : {}),
         ...(request.stretch ? { stretch: true } : {}),
         ...(warnings.length ? { warnings } : {}),
+        ...(validation && !validation.ok ? { validation } : {}),
         input: {
           originalPrompt: request.prompt,
           autoDetectedCategory: autoDetected,
@@ -292,6 +299,7 @@ export class OptimizationEngine {
       ...(taskProfile ? { task: taskProfile.id } : {}),
       ...(request.stretch ? { stretch: true } : {}),
       ...(warnings.length ? { warnings } : {}),
+      ...(validation && !validation.ok ? { validation } : {}),
       context: enriched.enriched
         ? { enriched: true, sources: enriched.sources }
         : undefined,
@@ -332,6 +340,9 @@ export class OptimizationEngine {
         processingTimeMs,
         tokensUsed: 0,
         strategy: strategy.name,
+        promptChars: optimizedPrompt.length,
+        estimatedPromptTokens: approxTokens(optimizedPrompt),
+        charBudget,
       },
     };
 

@@ -206,9 +206,9 @@ platforms:
       - Good for product photography and realistic scenes
 
   - id: nano-banana
-    label: Nano Banana (Gemini 2.5 Flash Image)
-    description: Natural-language scene direction; character consistency, multi-image edits, in-image text
-    verifiedAt: "2026-10-05"
+    label: Nano Banana 3 (Gemini Nano Banana 3)
+    description: Natural-language scene direction and editing; native alpha, layer decomposition, hard-mask edits; 1K default (up to 8K)
+    verifiedAt: "2026-12-21"
     source: ai.google.dev
     sourceUrl: https://ai.google.dev/gemini-api/docs/image-generation
     syntaxHints:
@@ -216,20 +216,24 @@ platforms:
       - photographic terminology to control the look (camera/lens, angle, depth of field)
       - explicit lighting (e.g. "three-point softbox setup", "golden-hour backlight")
       - editing — state what CHANGES and what STAYS the same (preserves subject identity)
-      - combine multiple reference images for character consistency / product placement
-      - reliable in-image text rendering
-      - specify aspect ratio
+      - up to 14 reference images for character consistency / product placement
+      - reliable in-image text rendering (only request text the user asked for)
+      - 1K default output; 2K/4K/8K via image_size
+      - state an aspect ratio (1:1, 16:9, 21:9, 1:4, 4:1, 1:8, 8:1, …) only when the composition needs one
 
     instructions: |
-      Platform-Specific Guidance for NANO BANANA (Google Gemini 2.5 Flash Image):
+      Platform-Specific Guidance for NANO BANANA 3 (Gemini Nano Banana 3):
       - Direct the whole scene in natural language — describe subject, setting, and mood in full sentences, not a pile of keywords
       - Use professional photographic terminology to control the look (camera/lens, angle, depth of field)
       - Control lighting explicitly (e.g. "three-point softbox setup", "soft golden-hour backlight")
       - For EDITING an existing image, say what should CHANGE and what should STAY the same — it preserves subject/character identity across edits
-      - Reference multiple images to keep a character consistent or place a product into a new scene
-      - Reliable at rendering readable text inside the image
-      - State the aspect ratio; iterate by changing one variable at a time
-      - Strong for consistent characters, iterative edits, and text-in-image work
+      - Reference up to 14 images to keep a character consistent or place a product into a new scene
+      - Reads text reliably inside the image; add text only when the user asked for it
+      - Native alpha transparency, layer decomposition, object segmentation and hard-mask edits on Nano Banana 3
+      - Output is 1K by default; 2K, 4K and 8K are available via the image_size API setting — do not write a resolution tier or pixel size into the prompt. With no input image, aspect ratio defaults to 1:1 unless one is stated
+      - State an aspect ratio only when the requested use calls for one (e.g. a wide banner); otherwise leave framing to natural language
+      - Do not invent brand names, slogans, on-screen text, or extra props unless the user asked for them
+      - Earlier model ids `gemini-3.1-flash-image` and `gemini-2.5-flash-image` are superseded (the latter shuts down 2027-03-15)
 
   - id: recraft
     label: Recraft

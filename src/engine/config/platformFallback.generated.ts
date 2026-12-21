@@ -316,21 +316,22 @@ export const GENERATED_PLATFORMS: Record<string, PlatformConfig[]> = {
     },
     {
       "id": "nano-banana",
-      "label": "Nano Banana (Gemini 2.5 Flash Image)",
-      "description": "Natural-language scene direction; character consistency, multi-image edits, in-image text",
+      "label": "Nano Banana 3 (Gemini Nano Banana 3)",
+      "description": "Natural-language scene direction and editing; native alpha, layer decomposition, hard-mask edits; 1K default (up to 8K)",
       "syntaxHints": [
         "describe the whole scene in natural language (direct the scene, don't list keywords)",
         "photographic terminology to control the look (camera/lens, angle, depth of field)",
         "explicit lighting (e.g. \"three-point softbox setup\", \"golden-hour backlight\")",
         "editing — state what CHANGES and what STAYS the same (preserves subject identity)",
-        "combine multiple reference images for character consistency / product placement",
-        "reliable in-image text rendering",
-        "specify aspect ratio"
+        "up to 14 reference images for character consistency / product placement",
+        "reliable in-image text rendering (only request text the user asked for)",
+        "1K default output; 2K/4K/8K via image_size",
+        "state an aspect ratio (1:1, 16:9, 21:9, 1:4, 4:1, 1:8, 8:1, …) only when the composition needs one"
       ],
-      "verifiedAt": "2026-10-05",
+      "verifiedAt": "2026-12-21",
       "source": "ai.google.dev",
       "sourceUrl": "https://ai.google.dev/gemini-api/docs/image-generation",
-      "instructions": "Platform-Specific Guidance for NANO BANANA (Google Gemini 2.5 Flash Image):\n- Direct the whole scene in natural language — describe subject, setting, and mood in full sentences, not a pile of keywords\n- Use professional photographic terminology to control the look (camera/lens, angle, depth of field)\n- Control lighting explicitly (e.g. \"three-point softbox setup\", \"soft golden-hour backlight\")\n- For EDITING an existing image, say what should CHANGE and what should STAY the same — it preserves subject/character identity across edits\n- Reference multiple images to keep a character consistent or place a product into a new scene\n- Reliable at rendering readable text inside the image\n- State the aspect ratio; iterate by changing one variable at a time\n- Strong for consistent characters, iterative edits, and text-in-image work\n"
+      "instructions": "Platform-Specific Guidance for NANO BANANA 3 (Gemini Nano Banana 3):\n- Direct the whole scene in natural language — describe subject, setting, and mood in full sentences, not a pile of keywords\n- Use professional photographic terminology to control the look (camera/lens, angle, depth of field)\n- Control lighting explicitly (e.g. \"three-point softbox setup\", \"soft golden-hour backlight\")\n- For EDITING an existing image, say what should CHANGE and what should STAY the same — it preserves subject/character identity across edits\n- Reference up to 14 images to keep a character consistent or place a product into a new scene\n- Reads text reliably inside the image; add text only when the user asked for it\n- Native alpha transparency, layer decomposition, object segmentation and hard-mask edits on Nano Banana 3\n- Output is 1K by default; 2K, 4K and 8K are available via the image_size API setting — do not write a resolution tier or pixel size into the prompt. With no input image, aspect ratio defaults to 1:1 unless one is stated\n- State an aspect ratio only when the requested use calls for one (e.g. a wide banner); otherwise leave framing to natural language\n- Do not invent brand names, slogans, on-screen text, or extra props unless the user asked for them\n- Earlier model ids `gemini-3.1-flash-image` and `gemini-2.5-flash-image` are superseded (the latter shuts down 2027-03-15)\n"
     },
     {
       "id": "recraft",
@@ -560,15 +561,20 @@ export const GENERATED_PLATFORMS: Record<string, PlatformConfig[]> = {
     },
     {
       "id": "wan",
-      "label": "Wan (2.6)",
-      "description": "Open source, versatile, image-to-video and text-to-video",
+      "label": "Wan 3.0 (Video)",
+      "description": "All-in-one reference-based video generation — text-to-video, image-to-video (first/last frame) and reference-to-video; up to 30 s at 30 fps (preview)",
       "syntaxHints": [
-        "natural language",
-        "open source",
-        "image-to-video",
-        "text-to-video"
+        "natural language; prompt_extend (LLM prompt rewriting) is on by default",
+        "default duration 5 s (2–30 s when no input video)",
+        "resolution 1080P default; 720P / 480P optional",
+        "ratio adaptive by default; 21:9, 16:9, 4:3, 1:1, 3:4, 9:16 optional",
+        "audio on by default; watermark off by default",
+        "text-to-video, image-to-video, reference-to-video"
       ],
-      "instructions": "Platform-Specific Guidance for WAN:\n- Open source model with versatile capabilities\n- Supports both text-to-video and image-to-video workflows\n- Use clear, descriptive natural language\n- Specify motion type and intensity\n- Include scene transitions for multi-shot concepts\n- Good for quick prototyping and experimentation\n- Describe the visual style (realistic, animated, artistic)\n"
+      "verifiedAt": "2026-12-21",
+      "source": "alibabacloud.com",
+      "sourceUrl": "https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference",
+      "instructions": "Platform-Specific Guidance for WAN 3.0 (wan3.0-video):\n- Describe one clear subject and action in natural language; prompt_extend rewrites short prompts automatically, so concise prompts work well\n- Default duration is 5 s (the API accepts 2–30 s without input video). Do not write durations, timestamps, beat-by-beat shot lists, or transitions unless the user asked for a sequence\n- Resolution defaults to 1080P (720P / 480P available); aspect ratio is adaptive by default (16:9, 9:16, etc. optional); audio and no watermark are the defaults\n- One coherent action or a short progression reads better in a few seconds than an over-scheduled script\n- Keep prompts focused; do not invent brand names, logos, on-screen text, or extra scenes unless the user asked\n- All-in-one reference-based model: text-to-video, image-to-video (first frame / first-last frame), and reference-based generation\n"
     },
     {
       "id": "heygen",

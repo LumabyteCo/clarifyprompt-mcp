@@ -11,6 +11,8 @@ A **context-aware MCP prompt compiler** that turns a rough, low-signal request i
 
 Send a prompt from Claude Desktop, Cursor, Claude Code, or any MCP host. ClarifyPrompt reads your workspace rules, active file, git state and memory, resolves what you're actually trying to do, and compiles the prompt with the right structure, verified platform guidance when available, and explicit acceptance checks. It can attack the premise before drafting, demand observable success criteria, flag a same-family judge, and warn when context is crowding out the signal.
 
+> **Unreleased (prompt scope & hygiene).** Compiled prompts never contain bracketed placeholders (`[Name]`, `{{var}}`, `<date>`) — a cleanup pass removes them and `optimize_prompt` post-validates. "simple"/"basic"/"quick" requests stay short (quick-draft → concise), character budgets cap each mode/category and long originals raise the cap, media prompts avoid invented brands, durations, shot lists, and resolutions, and the Nano Banana (→ Nano Banana 3) and Wan (→ Wan 3.0) packs were refreshed. `metadata` now exposes `promptChars`, `estimatedPromptTokens`, and `charBudget`; `validation` reports any post-check failure.
+>
 > **Unreleased (Phase 5 — prompt habits).** Deterministic `judge_same_family` and `context_pressure` warnings on `compose_prompt` (and panel badges); a 7th default critique dimension, **`verifiability`**; the **MAKE SUCCESS CHECKABLE** base principle; optional **`stretch`** ambition overlay on `optimize_prompt` / `ground_prompt` / `compose_prompt` (default off, byte-identical); the **`assumptions-first`** task profile (8 total); extended `agent-instructions` with two-way/one-way doors and trust rungs; and a new standalone **`attack_premise`** tool (25 tools) with optional pinned `benchmark` sources.
 >
 > **New in 1.18.0: optional task profiles.** `optimize_prompt`, `ground_prompt`, and `compose_prompt` accept a `task` that shapes *what the compiled prompt must instruct*, independent of platform dialect: `vector-illustration` (SVG), `3d-asset`, `ocr-extraction`, `transcription`, `grounded-answer` (RAG + citations), `retrieval-query-rewrite`, `agent-instructions` (`assumptions-first` added in the unreleased Phase 5 above). Explicit-only — never auto-inferred — and it survives compact shaping, so 7–8B local models receive it. Discover them with `list_tasks`.
@@ -620,7 +622,7 @@ Four core operations as first-class MCP tools that compose. Use any tool standal
 - **Local JSONL tracing** — every optimization writes a structured trace line (now with `shape`, `groundingSources`, `error` fields) to `$CLARIFYPROMPT_HOME/traces/YYYY-MM-DD.jsonl`. **Nothing is uploaded.** Toggle via `CLARIFYPROMPT_TRACE=off`.
 - **Unified `$CLARIFYPROMPT_HOME`** — one env var for everything ClarifyPrompt writes. Legacy `CLARIFYPROMPT_CONFIG_DIR` / `CLARIFYPROMPT_DATA_DIR` still work (deprecation hint, silenceable).
 - **Three transports** — `stdio` (default), `streamable-http` (MCP over Node `http`, stateful sessions + `/health`), and `a2a` (an **Agent-to-Agent** peer: agent card, JSON-RPC `message/send` + SSE `message/stream`, task cancellation, `input-required` clarification). One `CLARIFYPROMPT_TRANSPORT` env var; stdio behavior is byte-identical to before. The HTTP transports check `Host`/`Origin`, support a bearer token, and limit tool file access to `CLARIFYPROMPT_ALLOWED_ROOTS` ([details](#serving-over-http-streamable-http--a2a)).
-- **63 platforms, 7 categories, `verifiedAt`-dated packs, custom platforms** — 23 entries fact-verified against vendor docs on 2026-10-05; the rest are reported as **unverified** (`list_platforms` → `verification`) rather than silently assumed current. Sora retired; Seedance, ElevenLabs Music, and Lyria added.
+- **63 platforms, 7 categories, `verifiedAt`-dated packs, custom platforms** — 24 entries fact-verified against vendor docs (23 verified 2026-10-05; Nano Banana 3 and Wan 3.0 refreshed 2026-12-21); the rest are reported as **unverified** (`list_platforms` → `verification`) rather than silently assumed current. Sora retired; Seedance, ElevenLabs Music, and Lyria added.
 - **Any LLM, any provider.** One code path works with **any OpenAI-compatible API** — Ollama (local + cloud), LM Studio, vLLM, OpenAI, Google Gemini, xAI Grok, Groq, Mistral, DeepSeek, Cohere, Perplexity, Together, Fireworks, OpenRouter — plus **Anthropic Claude** directly. Reasoning models (`o1/o3/o4`, `deepseek-reasoner`, `gpt-oss`, `*-thinking`) are auto-detected and given a larger token budget so they actually produce content. [See 15+ pre-configured provider examples below](#provider-examples).
 - **Apache-2.0, forever.** Open-source core, no relicensing.
 
@@ -854,8 +856,8 @@ In hosts that support the `io.modelcontextprotocol/ui` extension — Claude Desk
 
 | Category | Platforms | Default |
 |----------|-----------|---------|
-| **Image** (12) | Midjourney (V8.x), OpenAI image (GPT Image 2/DALL-E 3), Stable Diffusion, Flux (2), Ideogram, Leonardo AI, Adobe Firefly, Grok Aurora, Google Imagen (4), Nano Banana, Recraft, **Higgsfield** | Midjourney |
-| **Video** (12) | Runway (Gen-4.5), Pika (2.2), Kling (3.0/Omni), Luma (Ray 2), Minimax/Hailuo (2.3), Google Veo (3.1), Seedance (2.0/2.5), Wan (2.6), HeyGen, Synthesia, CogVideoX, **Higgsfield** | Runway |
+| **Image** (12) | Midjourney (V8.x), OpenAI image (GPT Image 2/DALL-E 3), Stable Diffusion, Flux (2), Ideogram, Leonardo AI, Adobe Firefly, Grok Aurora, Google Imagen (4), Nano Banana 3 (Gemini Nano Banana 3), Recraft, **Higgsfield** | Midjourney |
+| **Video** (12) | Runway (Gen-4.5), Pika (2.2), Kling (3.0/Omni), Luma (Ray 2), Minimax/Hailuo (2.3), Google Veo (3.1), Seedance (2.0/2.5), Wan 3.0 (Video), HeyGen, Synthesia, CogVideoX, **Higgsfield** | Runway |
 | **Chat** (9) | Claude, ChatGPT, Gemini, Llama, DeepSeek, Qwen, Kimi, GLM, Minimax | Claude |
 | **Code** (9) | Claude, ChatGPT, Cursor, GitHub Copilot, Windsurf, DeepSeek Coder, Qwen Coder, Codestral, Gemini | Claude |
 | **Document** (8) | Claude, ChatGPT, Gemini, Jasper, Copy.ai, Notion AI, Grammarly, Writesonic | Claude |
@@ -941,7 +943,10 @@ Three calling modes:
   "metadata": {
     "model": "qwen2.5:14b-instruct-q4_K_M",
     "processingTimeMs": 3911,
-    "strategy": "ImageStrategy"
+    "strategy": "ImageStrategy",
+    "promptChars": 421,
+    "estimatedPromptTokens": 106,
+    "charBudget": 800
   },
   "detection": { "autoDetected": true, "detectedCategory": "image", "detectedPlatform": "midjourney", "confidence": "high" },
   "intent": { "detected": "creative-media", "confidence": "high" }
@@ -954,7 +959,14 @@ The canonical classification field is `analysis`. The `detection` and `intent` f
 
 `grounding.sources` lists which Grounding Context sections contributed, in priority order. `grounding.acceptedExamplesUsed` tells you how many few-shot examples the engine pulled from `save_outcome` history.
 
-`shape` tells you how the system prompt was sized for your target model.
+`shape` tells you how the system prompt was sized for your target model. `metadata` includes the compiled prompt's character count, a rough token estimate, and the character budget applied. If a deterministic post-check still fails after the cleanup pass (a leftover bracketed placeholder, or a length overrun), the response carries `validation: { ok: false, issues: [...] }`.
+
+**Prompt scope & hygiene:**
+
+- **No placeholders.** The compiler never emits fill-in slots (`[Name]`, `{{var}}`, `<date>`). When a fact the user didn't supply is needed (for example, a landlord's name), the compiled prompt uses a natural generic form or leaves the detail out; never invented facts. A cleanup pass removes any placeholder that slips in, and `validateOptimizedPrompt` flags anything remaining.
+- **Match size to the ask.** Requests containing simplicity cues (`simple`, `small`, `quick`, `basic`, `minimal`, `beginner`, `tiny`, `lightweight`, `one-liner`, `single file`, `just`, `easy`) are analyzed as `quick-draft` → `concise`, unless the user also asks for production hardening (production-ready, deploy, scale, tests, strict types). The `production-code` overlay and `technical` mode no longer demand tests, strict types, or exhaustive specs unasked, and code prompts do not invent a stack or framework.
+- **Character budgets.** Concise/simple ≤ 500 chars; image/video/voice/music ≤ 800; detailed/technical/structured ≤ 1200. A long original prompt raises the cap to original length + 250 so nothing the user wrote is dropped. Over-budget output gets one scope-tightening retry, with a deterministic trim as the last resort.
+- **Media restraint.** Image/video prompts keep the user's subject and mood, add only cues that serve the request, and do not invent brands, on-screen text, durations, beat-by-beat shot lists, or resolution tiers. Platform packs carry the real limits (Nano Banana 3: 1K default, 2K/4K/8K via `image_size`; Wan 3.0: 5 s default duration, 480P/720P/1080P, adaptive ratio, audio on).
 
 ### `clarify_with_user` *(new in 1.4.0)*
 
@@ -1671,6 +1683,7 @@ clarifyprompt-mcp/
         groundingContext.ts            Priority-ordered context assembly + mode/shape helpers
         types.ts                       OptimizationContext + result shape (UserProvidedSource)
         tasks.ts                       (1.18.0) task-profile registry + system-prompt rendering
+        validation.ts                  placeholder detector, character budgets, prompt validation helpers
         strategies/
           base.ts                      Bundle-aware base strategy (intent overlay + shape-aware sizing)
           chat.ts                      9 platforms
@@ -1690,7 +1703,7 @@ clarifyprompt-mcp/
     currency/                          (1.18.0) currency snapshots + report-only review docs
     3d-pilot/                          (1.18.0) rejected 3D-category pilot + decision record
     dialect-benchmark/                 versioned rosters + published RAW/GROUNDED captures
-    fixtures/*.yaml                    51 deterministic fixtures
+    fixtures/*.yaml                    55 deterministic fixtures
     schema.json                        Fixture schema
   scripts/build-panel.mjs               (1.14.0) bundles the MCP Apps panel into dist/apps/
   scripts/gen-platform-fallback.mjs     (1.18.0) packs → generated fallback snapshot (--check in CI)
@@ -1743,11 +1756,12 @@ Set environment variables in the Inspector's "Environment Variables" section bef
 | `npm run test:packs` | Pack consistency, currency metadata, generated fallback, drift guards |
 | `npm run test:tasks` | Task-profile registry, compact-shape survival, `list_tasks`, unknown-id errors |
 | `npm run test:habits` | Deterministic Phase 5 battery: family resolver, warnings, verifiability, stretch, assumptions-first, context pressure, attack_premise, wire surface (no network/model) |
+| `npm run test:scope` | Prompt hygiene battery: placeholder detector, character budgets, complexity cues, scope overlays, media restraint, cleanup/validation passes, refreshed platform packs (no network/model) |
 | `npm run test:currency` | Report-only currency review: inventory, change detection, pack immutability, gate |
 | `npm run test:bench` | Benchmark roster validation, dry-run plan, no-release-coupling guard |
 | `npm run test:apps` | MCP Apps panel wiring and CSP self-containment |
 | `npm run test:all` | Every battery above, in sequence |
-| `npm run eval` | Run the 51 deterministic eval fixtures + render `evals/report.html` |
+| `npm run eval` | Run the 55 deterministic eval fixtures + render `evals/report.html` |
 | `npm run eval -- --filter <name>` | Run only fixtures matching `<name>` (or a tag) |
 | `npm run eval -- --quiet` | Exit-code-only output (CI-friendly) |
 
@@ -1771,7 +1785,7 @@ The repo ships a GitHub Actions workflow ([`.github/workflows/ci.yml`](.github/w
 2. Name: `OPENAI_API_KEY` · Value: an OpenAI API key with access to `gpt-4o-mini`
 3. Push or re-run any workflow
 
-Cost: roughly a cent per CI run (51 fixtures × ~1500 input tokens × ~600 output tokens at gpt-4o-mini pricing). The eval harness's HTML report is uploaded as a build artifact (30-day retention) so you can inspect any failure without re-running locally.
+Cost: roughly a cent per CI run (55 fixtures × ~1500 input tokens × ~600 output tokens at gpt-4o-mini pricing). The eval harness's HTML report is uploaded as a build artifact (30-day retention) so you can inspect any failure without re-running locally.
 
 **To enable npm-publish on tag pushes:** add an `NPM_TOKEN` secret with a Granular Access Token scoped to `clarifyprompt-mcp` (bypass-2FA enabled). Same Settings flow.
 

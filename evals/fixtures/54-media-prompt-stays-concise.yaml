@@ -1,0 +1,12 @@
+name: media-prompt-stays-concise
+description: 'An image brief keeps its subject and stays within the media character budget.'
+tags: [media, budget, image, regression]
+input:
+  prompt: 'a cozy coffee shop for my website banner'
+  category: image
+  platform: nano-banana
+expected:
+  platform: nano-banana
+  max_output_length: 800
+  no_placeholders: true
+  no_error: true

@@ -225,6 +225,7 @@ Rules:
 - Preserve the user's underlying intent. Do not change WHAT they're asking for.
 - Apply EVERY suggestion from dimensions whose score is below 7.
 - When verifiability is weak, replace vague quality wishes with concrete, observable pass/fail checks or acceptance criteria the result can be verified against.
+- Never introduce placeholders or fill-in slots (square-bracket blanks, curly-brace template variables, or angle-bracket fields); use a natural generic form or leave the unknown detail out.
 - Keep length appropriate to the category — don't pad.
 - Prefer common, everyday words; do not raise the register of the user's language.
 - "improvements" is a short list of human-readable edits actually made.

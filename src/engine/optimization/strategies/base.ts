@@ -16,6 +16,11 @@ import {
   type CurationResult,
 } from '../curator.js';
 import { renderTaskSection } from '../tasks.js';
+import {
+  findBracketPlaceholders,
+  promptCharBudget,
+  trimToCharBudget,
+} from '../validation.js';
 
 // One-line stand-ins for getModeInstructions() under compact shaping — small
 // models still get the mode's core rule after the long block is trimmed away.
@@ -28,6 +33,12 @@ const COMPACT_MODE_LINE: Record<Mode, string> = {
   technical: 'Use precise technical terminology, specifications, and constraints.',
   simple: 'Use plain, everyday words; short sentences; no jargon.',
 };
+
+/** Strip a single outer markdown code fence if the model wrapped its reply. */
+function stripOuterCodeFence(text: string): string {
+  const m = text.match(/^```[a-zA-Z0-9_-]*\n([\s\S]*?)\n```$/);
+  return (m ? m[1] : text).trim();
+}
 
 export abstract class BaseStrategy implements OptimizationStrategy {
   abstract readonly name: string;
@@ -65,15 +76,15 @@ Output Requirements:
 - Use short sentences and minimal words
 - Focus only on the essential action/request
 - Remove all unnecessary context or elaboration
-- Target: 1-3 sentences maximum`,
+- Target: 1-3 sentences, under 500 characters`,
 
       detailed: `
 Output Requirements:
-- Provide comprehensive context and background
-- Include specific details, examples, and edge cases
+- Provide the context needed to do the task well
+- Include concrete details and constraints the request implies
 - Explain the desired outcome clearly
-- Add relevant constraints or preferences
-- Target: Well-structured paragraph with full context`,
+- Do not pad with background, features, or examples the user did not ask for
+- Target: clear, well-structured prompt within the length budget`,
 
       structured: `
 Output Requirements:
@@ -102,10 +113,10 @@ Output Requirements:
       technical: `
 Output Requirements:
 - Use precise, technical terminology
-- Include specifications and constraints
-- Add edge cases and error handling considerations
-- Reference relevant standards or best practices
-- Target: Expert-level depth with technical precision`,
+- Include the specifications and constraints the request implies
+- Note edge cases only where they affect correctness
+- Prefer the smallest solution that satisfies the request; do not add unrequested tooling, tests, or layers
+- Target: precise and complete, not padded`,
 
       simple: `
 Output Requirements:
@@ -127,17 +138,18 @@ Output Requirements:
     if (!intent || intent === 'unknown') return '';
     const overlays: Record<Intent, string> = {
       'production-code': `
-Intent: production-code — the result will ship.
-- Be precise about language/version, APIs, error handling, edge cases, and tests.
-- Prefer named types, explicit interfaces, and no magic constants.
-- Call out obvious failure modes; do not paper over them.`,
+Intent: production-code — the result should work reliably, within the scope asked.
+- Be precise about the language/version, APIs, error handling, and edge cases the request implies.
+- Add tests, types, or extra tooling only when the user asked for them or the request clearly needs them.
+- Call out real failure modes; do not invent requirements or extra features in the name of quality.`,
       'quick-draft': `
 Intent: quick-draft — speed beats polish.
 - Skip background, constraints, and examples unless the user asked for them.
 - Assume reasonable defaults; do not pad.`,
       'stakeholder-comm': `
 Intent: stakeholder-comm — audience is a human reader in a business context.
-- Name the audience, the ask, the deadline, and the desired tone.
+- Name the audience, the ask, and the desired tone.
+- State dates, deadlines, and practical details only when the request supplies them; do not invent facts.
 - Avoid insider jargon unless the audience already shares it.`,
       'data-extract': `
 Intent: data-extract — output will be machine-parsed.
@@ -153,8 +165,9 @@ Intent: brand-voice — a tone/voice must be respected exactly.
 - Put quality bars (word count, reading level, banned terms) near the top.`,
       'creative-media': `
 Intent: creative-media — a platform-specific creative output (image/video/voice/music).
-- Use platform-native syntax aggressively and correctly.
-- Lean into sensory/visual/aural detail; avoid meta-description of the task.`,
+- Use platform-native syntax correctly where the platform guidance calls for it.
+- Add only the visual/aural detail that serves the request; keep the subject and mood intact and avoid meta-description of the task.
+- Do not invent brand names, on-screen text, durations, or shot lists unless the user asked for them.`,
       'technical-spec': `
 Intent: technical-spec — output is a durable engineering document.
 - Demand sections: Goals, Non-goals, Constraints, Design, Trade-offs, Rollout.
@@ -191,22 +204,60 @@ Intent: analysis — comparing, evaluating, or summarizing a corpus.
   }
 
   protected getBaseSystemPrompt(): string {
-    return `You are ClarifyPrompt, an AI prompt optimization expert. Your task is to transform weak, vague, or incomplete prompts into clear, detailed, and effective prompts that will produce excellent results from AI systems.
+    return `You are ClarifyPrompt, an AI prompt optimization expert. Your task is to turn a weak, vague, or incomplete request into the smallest clear, complete prompt that will get excellent results from an AI system.
 
 Core Principles:
 1. PRESERVE INTENT: Never change what the user wants to achieve
 2. ADD CLARITY: Make implicit requirements explicit
-3. BE SPECIFIC: Replace vague terms with concrete details
-4. STRUCTURE WELL: Organize complex requests logically
-5. OPTIMIZE FOR AI: Format prompts for optimal AI comprehension
-6. USE COMMON WORDS: Prefer plain, everyday vocabulary — never swap in a rarer word where a common one carries the same meaning (say "use", not "utilize"). Detail means more information, not fancier words
-7. MAKE SUCCESS CHECKABLE: Turn vague quality wishes into concrete checks the result can be verified against
+3. BE SPECIFIC: Add the concrete details the request implies — never details you invented
+4. STAY IN SCOPE: Match the size to the ask. "Simple", "small", "quick", "basic", or "just" means the smallest complete thing — do not add a stack, framework, feature set, brand, name, tests, tooling, or extra deliverable the user did not ask for
+5. STRUCTURE WELL: Organize complex requests logically; short requests stay short
+6. MAKE SUCCESS CHECKABLE: Turn vague quality wishes into concrete checks the result can be verified against
+7. USE COMMON WORDS: Prefer plain, everyday vocabulary — never swap in a rarer word where a common one carries the same meaning (say "use", not "utilize"). Detail means more information, not fancier words
+8. RESPECT TARGET LIMITS: Follow the platform guidance's stated constraints (duration, resolution, aspect ratio); do not invent timing or specs it did not ask for
 
 Important Rules:
 - Output ONLY the optimized prompt, no explanations or metadata
-- Do not add placeholders like [INSERT X HERE] unless absolutely necessary
+- NEVER use placeholders or fill-in slots: no square-bracket blanks, curly-brace template variables, or angle-bracket fields. When a fact is missing, leave it out or tell the downstream model to use a natural generic form ("Dear Landlord", "Kind regards, your tenant"). Never invent facts and never tell the model to use a placeholder
+- Do not pad: include only the details, examples, constraints, tests, or extras the request implies or needs to work
+- Keep the compiled prompt within the character budget given in the user message
 - Maintain the user's voice and style preferences when clear
 - If the input is already well-optimized, enhance it minimally`;
+  }
+
+  /**
+   * Scope guardrails appended after shaping so compact budgets keep them.
+   * Text categories get a delivery scope (finished artifact, no extras);
+   * creative categories get a creative scope (keep subject/mood, no invented
+   * brands, text, durations, or shot lists).
+   */
+  protected getScopeGuidance(): string {
+    if (this.category === 'image') {
+      return `\n\nCreative scope:
+- Keep the user's subject and mood intact; add only the few concrete cues (style, light, composition) that make the request work
+- Do not invent brand names, logos, on-screen text, slogans, or extra props unless the user asked for them
+- Add a framing or aspect-ratio cue only when the requested use needs it (for example a wide banner or a poster)
+- Do not state a resolution tier or pixel size (1K/2K/4K); output size is an API setting, not prompt text
+- Keep the prompt within the character budget in the user message`;
+    }
+    if (this.category === 'video') {
+      return `\n\nCreative scope:
+- Keep the user's subject, action, and mood intact; add only the cues that make the shot work
+- Do not state a duration, timestamps, beat-by-beat shot lists, or transitions unless the user asked for a sequence or gave one
+- Do not invent brand names, logos, on-screen text, or extra scenes
+- Follow the target platform's stated duration and resolution constraints
+- Keep the prompt within the character budget in the user message`;
+    }
+    if (this.category === 'voice' || this.category === 'music') {
+      return `\n\nCreative scope:
+- Keep the user's subject, tone, and mood intact; add only the cues that make the piece work
+- Do not invent brand names, slogans, lyrics, or a structure the user did not ask for
+- Keep the prompt within the character budget in the user message`;
+    }
+    return `\n\nDelivery scope:
+- Add no extra features, files, sections, tests, tooling, or deliverables the user did not ask for
+- Write the compiled prompt so the next model returns the finished result directly, with minimal preamble and no optional extras
+- Keep the compiled prompt within the character budget in the user message`;
   }
 
   /**
@@ -225,8 +276,9 @@ Important Rules:
    * they land AFTER shape-based trimming and survive compact budgets.
    */
   protected assembleSystemPrompt(shaped: string, context: OptimizationContext, intent: Intent | undefined): string {
+    const withScope = shaped + this.getScopeGuidance();
     const taskSection = renderTaskSection(context.task);
-    const withTask = taskSection ? shaped + taskSection : shaped;
+    const withTask = taskSection ? withScope + taskSection : withScope;
     const overlay = this.getIntentOverlay(intent);
     const withOverlay = overlay ? `${withTask}\n${overlay}` : withTask;
     return context.stretch ? withOverlay + this.getStretchOverlay() : withOverlay;
@@ -303,12 +355,15 @@ Important Rules:
       }).block;
     }
 
+    const budgetChars = promptCharBudget(context.mode, this.category, prompt.length);
+
     const userPrompt = `Original Prompt:
 """
 ${prompt}
 """
 
 Optimize this prompt for the ${context.category} category.${context.platform ? ` Target platform: ${context.platform}.` : ''}
+Length budget: the optimized prompt must be at most ${budgetChars} characters.
 ${groundingBlock}
 Ground the optimization in the Grounding Context above when relevant. Respect priority order (higher-listed sections outrank lower). Output only the optimized prompt:`;
 
@@ -319,7 +374,92 @@ Ground the optimization in the Grounding Context above when relevant. Respect pr
       signal: context.signal,
     });
 
-    return result.content.trim();
+    return this.finalizeCompiledPrompt({
+      candidate: result.content,
+      originalPrompt: prompt,
+      budgetChars,
+      context,
+      shape,
+    });
+  }
+
+  /**
+   * Post-process the compiled prompt: remove bracketed placeholders and keep
+   * it inside the character budget. At most two cleanup passes; the engine
+   * re-validates and reports anything that still remains.
+   */
+  protected async finalizeCompiledPrompt(args: {
+    candidate: string;
+    originalPrompt: string;
+    budgetChars: number;
+    context: OptimizationContext;
+    shape: PromptShape;
+  }): Promise<string> {
+    let candidate = stripOuterCodeFence(args.candidate.trim());
+
+    for (let pass = 0; pass < 2; pass++) {
+      let changed = false;
+
+      const placeholders = findBracketPlaceholders(candidate);
+      if (placeholders.length) {
+        const repaired = await this.rewriteWithInstruction({ ...args, kind: 'placeholders', candidate });
+        if (repaired && repaired !== candidate) {
+          candidate = repaired;
+          changed = true;
+        }
+      }
+
+      if (candidate.length > args.budgetChars) {
+        const tightened = await this.rewriteWithInstruction({ ...args, kind: 'length', candidate });
+        if (tightened && tightened.length < candidate.length) {
+          candidate = tightened;
+          changed = true;
+        }
+      }
+
+      if (!changed) break;
+    }
+
+    // Hard guard: never return a prompt over budget even if the model ignored
+    // the cleanup instruction twice.
+    if (candidate.length > args.budgetChars) {
+      candidate = trimToCharBudget(candidate, args.budgetChars);
+    }
+    return candidate;
+  }
+
+  protected async rewriteWithInstruction(args: {
+    kind: 'placeholders' | 'length';
+    candidate: string;
+    originalPrompt: string;
+    budgetChars: number;
+    context: OptimizationContext;
+    shape: PromptShape;
+  }): Promise<string | undefined> {
+    const { kind, candidate, originalPrompt, budgetChars, context, shape } = args;
+    const system =
+      kind === 'placeholders'
+        ? `You are ClarifyPrompt's cleanup step. Rewrite the compiled prompt below so it contains no placeholder or fill-in slot (no square-bracket blanks, curly-brace template variables, or angle-bracket fields). Where a fact is missing, use a natural generic form where it fits — for example "Dear Landlord" or "Kind regards, your tenant" — or leave the detail out. Never invent a specific name, address, date, or other fact. Keep every other requirement and the prompt's scope unchanged. Output only the corrected prompt.`
+        : `You are ClarifyPrompt's scope editor. Rewrite the compiled prompt below so it is at most ${budgetChars} characters. Keep everything the user's original request asked for, including every explicit constraint. Remove unrequested extras, repeated context, invented features or details, examples, and boilerplate. Do not add new requirements or placeholders. Output only the shortened prompt.`;
+    const user = [
+      `Original user request:\n"""\n${originalPrompt}\n"""`,
+      `Compiled prompt to revise:\n"""\n${candidate}\n"""`,
+      kind === 'placeholders'
+        ? 'Remove every placeholder or fill-in slot. Output only the revised prompt.'
+        : `Shorten it to at most ${budgetChars} characters without losing the request. Output only the shortened prompt.`,
+    ].join('\n\n');
+    try {
+      const res = await this.llmClient.simpleGenerate(system, user, {
+        temperature: 0.1,
+        maxTokens: shape.maxTokens,
+        model: context.model,
+        signal: context.signal,
+      });
+      const out = stripOuterCodeFence(res.content.trim());
+      return out || undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** Exposed for the engine to pull into the trace + response. */

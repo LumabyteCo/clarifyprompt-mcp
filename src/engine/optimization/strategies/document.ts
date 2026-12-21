@@ -19,10 +19,11 @@ ${context.platform ? `Target Platform: ${context.platform}` : ''}
 Document Prompt Optimization Principles:
 - Define the target audience clearly
 - Specify tone and voice requirements
-- Include length and format guidelines
+- Include length and format guidelines only when they serve the request
 - Add key points or themes to cover
 - Specify call-to-action if applicable
 - Include brand voice or style guide references when relevant
+- Do not invent names, addresses, dates, deadlines, or facts the user did not provide; leave them out or use a natural generic form
 
 ${this.composePlatformSection(platformInstructions)}
 

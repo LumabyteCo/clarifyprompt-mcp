@@ -4,6 +4,29 @@ All notable changes to **ClarifyPrompt MCP** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] — prompt scope & hygiene
+
+**Compiled prompts are finished, scoped artifacts — not fill-in-the-blank forms or 5,000-character specifications.** Additive; no tool or schema removed.
+
+### Added
+
+- **No-placeholder rule + cleanup pass.** The compiler is now forbidden from emitting fill-in slots (square-bracket blanks, curly-brace template variables, angle-bracket fields) and from telling the model to use them; missing facts become a natural generic form or are left out. A deterministic detector (`src/engine/optimization/validation.ts`) catches any that slip in; `BaseStrategy` runs one cleanup rewrite, and `optimize_prompt` / `ground_prompt` return `validation: { ok: false, issues: [...] }` if anything still fails the post-check. The critique rewrite step also bans placeholders.
+- **Deterministic complexity cues.** `applyComplexityCue` in `src/engine/context/promptAnalyzer.ts`: requests that explicitly say simple, small, quick, basic, minimal, beginner, tiny, lightweight, one-liner, single file, just, or easy are analyzed as `quick-draft` → `concise` (and never promoted to `production-code`/`technical-spec`); explicit hardening words (production-ready, deploy, scale, tests, strict) override the cue. The analyzer prompt states the same rule, the parser enforces it.
+- **Character budgets with a hard guard.** Concise/simple ≤ 500 chars; image/video/voice/music ≤ 800; detailed/technical/structured ≤ 1200; raised to original-prompt length + 250 for long inputs. The budget is passed to the compiler in the user message; over-budget output gets a scope-tightening cleanup pass and, as a last resort, a deterministic sentence-boundary trim.
+- **Scope guidance appended post-shaping** (so compact budgets keep it): text categories get a delivery scope (finished result directly, minimal preamble, no unrequested features/files/tests/tooling); image/video/voice/music get a creative scope (preserve subject and mood; no invented brands, text, durations, beat-by-beat shot lists, or resolution tiers).
+- **Metadata estimates.** `metadata` on `optimize_prompt` / `ground_prompt` results now includes `promptChars`, `estimatedPromptTokens` (chars / 4) and `charBudget`.
+- **New eval check `no_placeholders`** and fixtures 52–55: no-placeholder landlord email, simple-request-stays-concise, media prompt budget, video promo no invented duration.
+- **`npm run test:scope`** (`tests/prompt-scope.mjs`) — deterministic battery for placeholder detection, budgets/trim, complexity cues, scope overlays, media restraint, platform pack refresh, cleanup/validation passes, and metadata estimates. Added to `test:all`.
+
+### Changed
+
+- **`production-code` overlay and `technical` mode no longer demand extras.** Production-code keeps precision on what the request implies and makes tests/types/hardening opt-in; technical mode targets precise and complete, not exhaustive; concise targets under 500 characters. `code` category principles no longer say to pick a language/version or add style/performance/testing by default; `document` principles forbid inventing names, dates, or deadlines; `stakeholder-comm` drops invented deadlines/facts; `creative-media` overlay is scope-aware.
+- **Media strategies reflect the restraint.** `image` drops the negative-prompt mandate and resolution-tier language; `video` drops "include timing and duration guidance" and "define transitions between scenes" and forbids invented durations/timelines; voice/music get the shared creative scope.
+- **Platform pack refresh (verified 2026-12-21):**
+  - `image.yaml` `nano-banana`: label → **Nano Banana 3 (Gemini Nano Banana 3)**, `gemini-nano-banana-3`, 1K default (2K/4K/8K via `image_size`), up to 14 reference images, native alpha/layer decomposition/hard-mask edits; notes the older `gemini-3.1-flash-image` and `gemini-2.5-flash-image` (shutdown 2027-03-15).
+  - `video.yaml` `wan`: label → **Wan 3.0 (Video)**, `wan3.0-video`, default 5 s duration (2–30 s without input video), 480P/720P/1080P (default 1080P), adaptive ratio, audio and `prompt_extend` on by default; guidance forbids invented durations/timed shot lists.
+- **README** documents scope & hygiene, updated platform table (Nano Banana 3, Wan 3.0), metadata/validation fields, `test:scope`, and 55 fixtures.
+
 ## [Unreleased] — Phase 5 (prompt habits)
 
 **Deterministic verification / independence / ambition additions.** Additive: no tool removed or renamed; one new standalone tool, `attack_premise` (25 total). All new flags default off and preserve byte-identical system prompts when omitted.

@@ -31,6 +31,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const SERVER = path.join(REPO_ROOT, 'dist', 'index.js');
 const FIXTURES_DIR = path.join(REPO_ROOT, 'evals', 'fixtures');
 const PASS_THRESHOLD = 0.85;
+const { findBracketPlaceholders } = await import(path.join(REPO_ROOT, 'dist', 'engine', 'optimization', 'validation.js'));
 
 // ───── argv parsing (no external dep) ─────
 const argv = process.argv.slice(2);
@@ -194,6 +195,7 @@ const CHECK_WEIGHTS = {
   system_prompt_must_contain: 1.5,
   system_prompt_must_not_contain: 1.5,
   no_error: 2.0,
+  no_placeholders: 2.0,
   // clarify_with_user checks
   clarification_needed: 2.0,
   min_questions: 1.0,
@@ -340,6 +342,17 @@ function scoreCheck(name, expected, actual, opts = {}) {
         ? (pass ? 'no error' : `unexpected error: ${errStr}`)
         : (pass ? `error present (as expected): ${errStr}` : 'expected an error, none surfaced');
       return { passed: pass, detail };
+    }
+    case 'no_placeholders': {
+      const found = findBracketPlaceholders(String(actual || ''));
+      const wantClean = !!expected;
+      const pass = wantClean ? found.length === 0 : found.length > 0;
+      return {
+        passed: pass,
+        detail: pass
+          ? (wantClean ? 'no bracketed placeholders' : `placeholders present: ${found.join(', ')}`)
+          : (wantClean ? `placeholder(s) found: ${found.slice(0, 5).join(', ')}` : 'expected placeholders, found none'),
+      };
     }
     case 'clarification_needed': {
       const pass = actual === expected;
@@ -587,6 +600,7 @@ function evaluateFixture(fixture, result, systemPrompt, tool) {
       case 'system_prompt_must_contain':
       case 'system_prompt_must_not_contain': actual = systemPrompt || ''; break;
       case 'no_error':                       opts = { error: result.error }; break;
+      case 'no_placeholders':                actual = isCompose ? result.finalPrompt : result.optimizedPrompt; break;
       // clarify_with_user
       case 'clarification_needed':           actual = result.clarificationNeeded; break;
       case 'min_questions':

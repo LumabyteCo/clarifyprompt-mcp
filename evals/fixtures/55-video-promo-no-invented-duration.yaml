@@ -1,0 +1,13 @@
+name: video-promo-no-invented-duration
+description: 'A video promo prompt must not invent durations or timed shot lists; it respects the Wan 3.0 5 s default guidance and stays within the media budget.'
+tags: [media, budget, video, regression]
+input:
+  prompt: 'a promo for my coffee shop'
+  category: video
+  platform: wan
+expected:
+  platform: wan
+  max_output_length: 800
+  must_not_contain: ['8-second', '8 second', '6-8', '0-2s', '0–2s']
+  no_placeholders: true
+  no_error: true

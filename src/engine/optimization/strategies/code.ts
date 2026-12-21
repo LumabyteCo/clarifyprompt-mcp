@@ -17,21 +17,20 @@ Category: Code/Programming
 ${context.platform ? `Target Platform: ${context.platform}` : ''}
 
 Code Prompt Optimization Principles:
-- Specify programming language and version
-- Include framework/library context when relevant
+- Name the language/version only when the user named one or the task needs a specific one; never invent a framework, library, test runner, or build toolchain
 - Define input/output requirements clearly
-- Add error handling expectations
-- Specify code style preferences
-- Include performance requirements when relevant
-- Provide example inputs and expected outputs when helpful
+- Include error handling only where the request implies it
+- Specify code style preferences only when relevant
+- Include performance requirements only when the request implies them
+- Add example inputs and expected outputs only when they clarify an ambiguous requirement
 
 General Guidance:
-- For writing code: Define exact functionality, language, and interfaces
+- For writing code: Define the exact functionality, inputs, and outputs; use the simplest working form that fits the request
 - For debugging: Include error messages, expected vs actual behavior
 - For refactoring: Define goals, constraints, and patterns to apply
 - For explanations: Specify audience level and focus areas
 - For conversions: Specify source/target languages and idioms
-- For testing: Specify framework, test types, and edge cases
+- For testing: Specify framework, test types, and edge cases only when the user asked for tests
 
 ${this.composePlatformSection(platformInstructions)}
 
@@ -41,10 +40,10 @@ ${this.getModeInstructions(context.mode)}`;
   protected getGeneralGuidance(): string {
     return `
 General Code Prompt Guidance:
-- Specify the programming language and framework
+- Name the language only when it is known or needed; otherwise ask for the simplest working implementation
 - Define the task clearly (write, debug, refactor, explain)
 - Include relevant code context and file structure
-- Specify output format (code only, with comments, with tests)
-- Add constraints (performance, style, compatibility)`;
+- Specify output format (code only, with comments, with tests) only when it matters
+- Add constraints only when the request implies them`;
   }
 }

@@ -125,6 +125,7 @@ const OPTIMIZATION_OUT = z.object({
   task: z.string(),
   stretch: z.boolean(),
   warnings: z.array(LOOSE),
+  validation: LOOSE,
 }).partial().passthrough();
 
 const CATEGORIES_OUT = z.object({ categories: z.array(LOOSE) }).partial().passthrough();
@@ -294,7 +295,7 @@ server.registerTool(
   "optimize_prompt",
   {
     title: "Optimize a prompt for a platform",
-    description: "Optimize a prompt for a specific AI platform. Context-aware: auto-gathers workspace signals (CLAUDE.md / AGENTS.md / .cursorrules / package.json), resolves intent + category + recommended mode in a single analysis step, shapes the system prompt to the target model's capabilities, and grounds the rewrite in a priority-ordered Grounding Context. Supports 63 platforms across 7 categories (verifiedAt-dated packs), plus custom registered platforms. Category, platform, and mode are all optional — the engine chooses sane defaults from the analysis.",
+    description: "Optimize a prompt for a specific AI platform. Context-aware: auto-gathers workspace signals (CLAUDE.md / AGENTS.md / .cursorrules / package.json), resolves intent + category + recommended mode in a single analysis step, shapes the system prompt to the target model's capabilities, and grounds the rewrite in a priority-ordered Grounding Context. Scope-aware: simple/basic requests stay concise, compiled prompts stay within mode/category character budgets, never contain bracketed placeholders, and carry metadata (promptChars, estimatedPromptTokens, charBudget) plus a validation report if a post-check fails. Supports 63 platforms across 7 categories (verifiedAt-dated packs), plus custom registered platforms. Category, platform, and mode are all optional — the engine chooses sane defaults from the analysis.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     outputSchema: OPTIMIZATION_OUT,
     inputSchema: {

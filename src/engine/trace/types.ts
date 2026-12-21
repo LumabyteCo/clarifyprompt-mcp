@@ -13,6 +13,11 @@ export interface TraceEntry {
   mode: Mode;
   /** Phase 5 — deterministic warnings (judge independence, context pressure). */
   warnings?: Array<{ code: string; message: string; suggestion?: string }>;
+  /** Deterministic output validation issues (placeholders, length budget). */
+  validation?: {
+    ok: boolean;
+    issues: Array<{ code: string; message: string; matches?: string[]; budgetChars?: number; actualChars?: number }>;
+  };
   input: {
     originalPrompt: string;
     autoDetectedCategory: boolean;

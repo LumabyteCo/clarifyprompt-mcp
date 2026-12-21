@@ -42,7 +42,7 @@ export interface AnalyzerInputs {
 }
 
 // Intent → default recommended mode when user did not pick one.
-const INTENT_MODE: Record<Intent, Mode> = {
+export const INTENT_MODE: Record<Intent, Mode> = {
   'quick-draft':       'concise',
   'production-code':   'technical',
   'stakeholder-comm':  'detailed',
@@ -54,6 +54,37 @@ const INTENT_MODE: Record<Intent, Mode> = {
   'analysis':          'structured',
   'unknown':           'detailed',
 };
+
+/**
+ * Complexity cues. The analyzer model is told about these, and the parser
+ * enforces them deterministically so "simple" / "basic" / "quick" requests
+ * cannot be promoted to production-code / technical with an exhaustive spec.
+ */
+export const SIMPLICITY_CUE_RE = /\b(simple|simplest|small|quick|quickly|basic|minimal|minimalist|beginner|tiny|lightweight|one[- ]?liner|single[- ]?file|one[- ]?file|easy|no[- ]?frills|bare[- ]?bones)\b|(?<!not\s)(?<!don't\s)\bjust\b/i;
+/** Explicit production-hardening words override the simplicity cue. */
+export const HARDENING_CUE_RE = /\b(production[- ]?ready|production|enterprise|mission[- ]?critical|ship[- ]?ready|ship it|deploy|deployment|scalable|autoscaling|at scale|robust|hardened|fault[- ]?tolerant|high[- ]?availability|comprehensive|strict|tests?|tested|test suite|unit tests?|integration tests?)\b/i;
+
+export interface ComplexityMode {
+  intent: Intent;
+  recommendedMode: Mode;
+  /** True when a simplicity cue lowered the mode. */
+  simplicityCue: boolean;
+}
+
+/**
+ * Lower the recommended mode when the request asks for something small.
+ * Keeps the analyzer's intent unless it was production-code / technical-spec.
+ * Explicit hardening words (production-ready, deploy, tests, strict) win.
+ */
+export function applyComplexityCue(prompt: string, intent: Intent): ComplexityMode {
+  const simplicityCue = SIMPLICITY_CUE_RE.test(prompt) && !HARDENING_CUE_RE.test(prompt);
+  if (!simplicityCue) {
+    return { intent, recommendedMode: INTENT_MODE[intent], simplicityCue: false };
+  }
+  const nextIntent: Intent =
+    intent === 'production-code' || intent === 'technical-spec' ? 'quick-draft' : intent;
+  return { intent: nextIntent, recommendedMode: 'concise', simplicityCue: true };
+}
 
 /**
  * Replaces the separate detectCategory + resolveIntent pair with a single
@@ -74,6 +105,7 @@ Confidence: high, medium, low
 Decision rules:
 - Choose category and intent jointly. If a prompt's wording makes one category LOOK obvious (e.g. "emails" → document) but the intent is clearly "production-code" ("write a function to validate emails"), pick the category that matches the intent. Intent beats surface keywords.
 - image / video / voice / music / document / code have priority over chat when any of them fit.
+- Simplicity cues: if the user explicitly says "simple", "small", "quick", "basic", "minimal", "beginner", "tiny", "lightweight", "one-liner", "single file", "just", or "easy" about the request, use "quick-draft" and do not pick "production-code"/"technical-spec" unless production hardening is also requested. Routine requests without those words keep their natural intent.
 - "unknown" intent only when truly ambiguous ("make it better", "do the thing").
 - high = both category and intent are obvious; medium = one is clear, the other plausible; low = ambiguous in either.
 
@@ -117,16 +149,17 @@ function parseResponse(content: string, inputs: AnalyzerInputs): PromptAnalysis 
   const parts = raw.split('|').map(s => s.trim());
 
   const category = pickValid(parts[0], CATEGORIES, inputs.userCategoryHint ?? 'chat');
-  const intent = pickValid(parts[1], INTENTS, 'unknown') as Intent;
+  const parsedIntent = pickValid(parts[1], INTENTS, 'unknown') as Intent;
   const confidence: AnalysisConfidence =
     parts[2] === 'high' || parts[2] === 'medium' || parts[2] === 'low'
       ? parts[2]
       : 'medium';
+  const cue = applyComplexityCue(inputs.prompt, parsedIntent);
 
   return {
     category: category as Category,
-    intent,
-    recommendedMode: INTENT_MODE[intent],
+    intent: cue.intent,
+    recommendedMode: cue.recommendedMode,
     confidence,
     source: 'llm',
   };
@@ -141,10 +174,11 @@ function pickValid<T extends string>(s: string | undefined, valid: readonly T[],
 
 function fallback(inputs: AnalyzerInputs): PromptAnalysis {
   const category = inputs.userCategoryHint ?? 'chat';
+  const cue = applyComplexityCue(inputs.prompt, 'unknown');
   return {
     category,
-    intent: 'unknown',
-    recommendedMode: 'detailed',
+    intent: cue.intent,
+    recommendedMode: cue.recommendedMode,
     confidence: 'low',
     source: 'fallback',
   };
