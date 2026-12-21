@@ -26,7 +26,7 @@ import { attackPremise } from "./engine/premise/attack.js";
 import { TASK_PROFILE_IDS, isTaskProfileId, listTaskProfiles, type TaskProfileId } from "./engine/optimization/tasks.js";
 import { startTransport } from "./transport.js";
 
-const VERSION = "1.18.0";
+const VERSION = "1.19.0";
 
 // MCP Apps (extension io.modelcontextprotocol/ui): compose_prompt renders an
 // interactive result panel in hosts that support it (Claude Desktop, ChatGPT,
