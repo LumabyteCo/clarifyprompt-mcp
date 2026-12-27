@@ -7,7 +7,7 @@
 //   2. every pack entry parses, with string-only syntax hints (a YAML `key: v`
 //      line used to become an object and be dropped at load time)
 //   3. currency metadata (verifiedAt/source) survives loading and reaches
-//      list_platforms + the platform resource
+//      list_options + the platform resource
 //   4. the three currency states are honest ("review due" never means "stale")
 //   5. category flags survive the generated fallback
 //   6. strategy guidance no longer contradicts the packs on known version facts
@@ -161,7 +161,7 @@ sep('A8. fallback resilience — packs absent still boots with platforms');
 
 // --- Part B: wire — list_platforms + resource expose currency ----------------
 
-sep('B1. list_platforms + resource expose currency metadata (stdio)');
+sep('B1. list_options + resource expose currency metadata (stdio)');
 {
   const SERVER = `${DIST}/index.js`;
   const DATA_DIR = path.join(os.tmpdir(), 'clarify-packs-data');
@@ -214,14 +214,14 @@ sep('B1. list_platforms + resource expose currency metadata (stdio)');
     await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'packs-test', version: '0' } });
     await rpc('notifications/initialized', {}).catch(() => {});
 
-    const res = await rpc('tools/call', { name: 'list_platforms', arguments: { category: 'image' } });
+    const res = await rpc('tools/call', { name: 'list_options', arguments: { category: 'image' } });
     const arr = JSON.parse(res.content[0].text);
     const mj = arr.find(p => p.id === 'midjourney');
     kv('midjourney fields', Object.keys(mj ?? {}).join(', '));
-    check(mj?.verified_at === '2026-10-05', 'list_platforms exposes verified_at');
-    check(mj?.verification === 'verified', 'list_platforms exposes verification state');
-    check(Array.isArray(mj?.sources) && mj.sources.includes('docs.midjourney.com'), 'list_platforms exposes sources');
-    check(mj?.source_url === 'https://docs.midjourney.com/', 'list_platforms exposes the fetchable source_url');
+    check(mj?.verified_at === '2026-10-05', 'list_options exposes verified_at');
+    check(mj?.verification === 'verified', 'list_options exposes verification state');
+    check(Array.isArray(mj?.sources) && mj.sources.includes('docs.midjourney.com'), 'list_options exposes sources');
+    check(mj?.source_url === 'https://docs.midjourney.com/', 'list_options exposes the fetchable source_url');
 
     const unverified = arr.find(p => p.id === 'ideogram');
     check(unverified?.verification === 'unverified', 'an unverified platform is labelled unverified');

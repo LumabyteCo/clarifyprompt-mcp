@@ -116,9 +116,9 @@ try {
   kv('output[0..220]', res.optimizedPrompt.replace(/\n/g, ' ⏎ ').slice(0, 220) + (res.optimizedPrompt.length > 220 ? '…' : ''));
   const OPT_ID = res.id;
 
-  sep('W5: call list_traces');
+  sep('W5: call get_trace (list)');
   const list = await rpc('tools/call', {
-    name: 'list_traces',
+    name: 'get_trace',
     arguments: { limit: 10 },
   });
   const traces = JSON.parse(list.content[0].text);
@@ -143,8 +143,8 @@ try {
   kv('systemPrompt length', full.systemPrompt.length);
   kv('output length', full.output.optimizedPrompt.length);
 
-  sep('W7: call list_categories');
-  const cats = await rpc('tools/call', { name: 'list_categories', arguments: {} });
+  sep('W7: call list_options');
+  const cats = await rpc('tools/call', { name: 'list_options', arguments: {} });
   const catArr = JSON.parse(cats.content[0].text);
   kv('category count', catArr.length);
   kv('category ids', catArr.map(c => c.id).join(', '));

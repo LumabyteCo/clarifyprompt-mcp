@@ -3,7 +3,7 @@
 // Phase 1 — task profiles.
 //
 // Locks the contract that made these profiles necessary:
-//   1. six explicit profiles, discoverable via list_tasks
+//   1. six explicit profiles, discoverable via list_options
 //   2. the profile block renders exactly once and only when requested
 //   3. it SURVIVES compact shaping (7–8B local models), where the category and
 //      platform sections are intentionally trimmed
@@ -140,7 +140,7 @@ sep('B2. task profile renders on every strategy');
 
 // --- Part C: wire + live -----------------------------------------------------
 
-sep('C1. wire — list_tasks, schema, unknown-id error (no model)');
+sep('C1. wire — list_options tasks, schema, unknown-id error (no model)');
 {
   const SERVER = `${DIST}/index.js`;
   const DATA_DIR = path.join(os.tmpdir(), 'clarify-tasks-wire-data');
@@ -195,7 +195,7 @@ sep('C1. wire — list_tasks, schema, unknown-id error (no model)');
 
     const tools = await rpc('tools/list', {});
     const names = (tools.tools || []).map(t => t.name);
-    check(names.includes('list_tasks'), 'list_tasks is registered');
+    check(names.includes('list_options'), 'list_options is registered');
     const optimize = (tools.tools || []).find(t => t.name === 'optimize_prompt');
     check(!!optimize?.inputSchema?.properties?.task, 'optimize_prompt advertises `task`');
     const compose = (tools.tools || []).find(t => t.name === 'compose_prompt');
@@ -203,11 +203,11 @@ sep('C1. wire — list_tasks, schema, unknown-id error (no model)');
     const ground = (tools.tools || []).find(t => t.name === 'ground_prompt');
     check(!!ground?.inputSchema?.properties?.task, 'ground_prompt advertises `task`');
 
-    const listed = await rpc('tools/call', { name: 'list_tasks', arguments: {} });
+    const listed = await rpc('tools/call', { name: 'list_options', arguments: { kind: 'tasks' } });
     const tasks = JSON.parse(listed.content[0].text);
-    kv('list_tasks count', tasks.length);
-    check(tasks.length === 8, 'list_tasks returns eight profiles');
-    check(tasks.every(t => t.id && t.label && t.categories?.length), 'list_tasks entries are complete');
+    kv('task count', tasks.length);
+    check(tasks.length === 8, 'list_options returns eight task profiles');
+    check(tasks.every(t => t.id && t.label && t.categories?.length), 'task entries are complete');
 
     const rejected = await rpc('tools/call', {
       name: 'optimize_prompt',

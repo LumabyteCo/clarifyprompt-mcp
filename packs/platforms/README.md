@@ -56,7 +56,7 @@ platforms:
 ## Currency metadata
 
 `verifiedAt` is a **review signal, not an expiry date**. Three states are exposed at runtime
-(`list_platforms`, `clarifyprompt://platforms/{category}/{id}`):
+(`list_options`, `clarifyprompt://platforms/{category}/{id}`):
 
 | State | Meaning |
 |---|---|

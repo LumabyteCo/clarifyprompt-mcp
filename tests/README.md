@@ -39,7 +39,7 @@ The 9 cases that proved 1.2.0's Context Engine integration is real, not bolted-o
 - `CLAUDE.md` grounding actually changes output
 
 ### `day2-memory-and-curator.mjs` — 1.3 features
-- 16 MCP tools registered including `save_outcome`, `load_knowledge_pack`, `memory_search`, `explain_last_curation`
+- 16 MCP tools registered including `save_outcome`, `load_knowledge_pack`, `memory_search`, `get_trace`
 - Pack load → chunk → embed → semantic retrieval roundtrip
 - Memory + curator integration (curation log includes pack-chunk grounding sources)
 - Reflection extracts facts from accepted optimizations
@@ -52,16 +52,21 @@ The 9 cases that proved 1.2.0's Context Engine integration is real, not bolted-o
 - Structured-error fallback when cloud upstream returns 500
 
 ### `prompt-habits.mjs` — Phase 5 (deterministic, no network/model)
-- Fetch-stub + local mock-server coverage: model-family resolver, `judge_same_family` / `context_pressure` warnings, `verifiability` critique dimension + custom-criteria override, `stretch` no-op default + compact survival, `assumptions-first` + extended `agent-instructions`, `attack_premise` with pinned benchmark grounding, and the MCP wire surface (25 tools, 8 task profiles, warnings over `compose_prompt`).
+- Fetch-stub + local mock-server coverage: model-family resolver, `judge_same_family` / `context_pressure` warnings, `verifiability` critique dimension + custom-criteria override, `stretch` no-op default + compact survival, `assumptions-first` + extended `agent-instructions`, `attack_premise` with pinned benchmark grounding, and the MCP wire surface (8 task profiles, warnings over `compose_prompt`).
 - Runs in CI-safe mode with `npm run test:habits` and is part of `test:all`.
 
 ### `prompt-scope.mjs` — prompt scope & hygiene (deterministic, no network/model)
 - Fetch-stub coverage: placeholder detector, character budgets + trims, complexity cues (`simple` → quick-draft/concise, production words override), scope overlays, media restraint rules, platform pack refresh (Nano Banana 3, Wan 3.0), cleanup/validation passes, metadata token estimates.
 - Runs with `npm run test:scope` and is part of `test:all`.
 
+### `tool-surface.mjs` — listed tools and replaced names (deterministic, no LLM)
+- `tools/list` advertises exactly the expected tools
+- Each replaced name returns the same result as `list_options` / `get_trace` / `memory_search`, against seeded traces and a local embeddings stand-in
+- Runs with `npm run test:surface`, in `test:all` and CI
+
 ### `mcp-wire.mjs` — MCP stdio protocol
 - Drives the actual server binary over stdio JSON-RPC
-- `initialize`, `tools/list`, `tools/call` for `inspect_context`, `optimize_prompt`, `list_traces`, `get_trace`, `list_categories`
+- `initialize`, `tools/list`, `tools/call` for `inspect_context`, `optimize_prompt`, `get_trace`, `list_options`
 - The same protocol any MCP host (Claude Desktop / Cursor / Claude Code) speaks
 
 ## Helper

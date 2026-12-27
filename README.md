@@ -1,5 +1,14 @@
 # ClarifyPrompt MCP
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/with-vs-without-light.gif">
+    <img alt="Vague in, exact out. The same short request sent straight to chat and through ClarifyPrompt first, for code, an image prompt, a blog summary and a spreadsheet: a scoreboard of checks passed, then one real reply from each side." src="docs/screenshots/with-vs-without.gif" width="880">
+  </picture>
+</p>
+
+<p align="center"><sub>Real replies from local models, excerpted but not rewritten. ClarifyPrompt also reads your project's rules and the facts you saved, which a plain chat never sees.<br>Every run, check and cost, and how to reproduce it: <a href="./evals/with-vs-without/"><code>evals/with-vs-without/</code></a> · <a href="./docs/screenshots/with-vs-without.mp4">video (MP4)</a></sub></p>
+
 [![npm version](https://img.shields.io/npm/v/clarifyprompt-mcp.svg)](https://www.npmjs.com/package/clarifyprompt-mcp)
 [![ghcr.io](https://img.shields.io/badge/ghcr.io-clarifyprompt--mcp-2496ED?logo=docker&logoColor=white)](https://github.com/LumabyteCo/clarifyprompt-mcp/pkgs/container/clarifyprompt-mcp)
 [![evals](https://github.com/LumabyteCo/clarifyprompt-mcp/actions/workflows/evals.yml/badge.svg?branch=main)](https://github.com/LumabyteCo/clarifyprompt-mcp/actions/workflows/evals.yml)
@@ -11,6 +20,8 @@ A **context-aware MCP prompt compiler** that turns a rough, low-signal request i
 
 Send a prompt from Claude Desktop, Cursor, Claude Code, or any MCP host. ClarifyPrompt reads your workspace rules, active file, git state and memory, resolves what you're actually trying to do, and compiles the prompt with the right structure, verified platform guidance when available, and explicit acceptance checks. It can attack the premise before drafting, demand observable success criteria, flag a same-family judge, and warn when context is crowding out the signal.
 
+> **New in 1.20.0: a shorter tool list, and summaries that stay prose.** Nine read-only lookup tools are now three (25 → 19); the old names still work. A plain summary request is no longer compiled as data extraction. On local Ollama models that allow it, ClarifyPrompt's own classify and write calls now run with thinking off; set `LLM_REASONING_EFFORT` to turn it back on.
+>
 > **New in 1.19.0: scope-aware prompt hygiene + prompt habits.** Compiled prompts never contain bracketed placeholders (`[Name]`, `{{var}}`, `<date>`) — a cleanup pass removes them and `optimize_prompt` post-validates. "simple"/"basic"/"quick" requests stay short (quick-draft → concise), character budgets cap each mode/category and long originals raise the cap, media prompts avoid invented brands, durations, shot lists, and resolutions, and the Nano Banana 3 / Wan 3.0 packs were refreshed. Adds deterministic `judge_same_family` and `context_pressure` warnings, a 7th default critique dimension **`verifiability`**, the **MAKE SUCCESS CHECKABLE** base principle, optional **`stretch`** ambition overlay on `optimize_prompt` / `ground_prompt` / `compose_prompt`, the **`assumptions-first`** task profile (8 total), extended `agent-instructions` with two-way/one-way doors and trust rungs, and the standalone **`attack_premise`** tool (25 tools) with pinned `benchmark` sources. `metadata` exposes `promptChars`, `estimatedPromptTokens`, and `charBudget`; `validation` reports any post-check failure.
 >
 > **New in 1.18.0: optional task profiles.** `optimize_prompt`, `ground_prompt`, and `compose_prompt` accept a `task` that shapes *what the compiled prompt must instruct*, independent of platform dialect: `vector-illustration` (SVG), `3d-asset`, `ocr-extraction`, `transcription`, `grounded-answer` (RAG + citations), `retrieval-query-rewrite`, `agent-instructions`. Explicit-only — never auto-inferred — and it survives compact shaping, so 7–8B local models receive it. Discover them with `list_tasks` (`assumptions-first` added in 1.19.0).
@@ -116,6 +127,14 @@ Nothing in that one-line prompt mentioned the `CLARIFYPROMPT_HTTP_*` naming conv
 **3 — It can run the whole pipeline.** clarify → ground/optimize → critique → revise, in one `compose_prompt` call — see **Previously in 1.4.0 — the composable pipeline** below.
 
 > <a name="provenance"></a>**Provenance.** Image outputs captured via `glm-5.2:cloud`, the grounded code output via `qwen3-coder:480b-cloud` — both [Ollama](https://ollama.com) cloud models served over Ollama's OpenAI-compatible endpoint (`LLM_API_URL=http://localhost:11434/v1`), run through `optimize_prompt` against this repo on 2026-06-22 (the Nano Banana capture added 2026-07-03, same `glm-5.2:cloud` model). ClarifyPrompt is model-agnostic (any OpenAI-compatible API, local or hosted); outputs are model-dependent — yours will differ in wording, not in structure.
+
+## What's new in 1.20.0
+
+**A shorter tool list: 25 → 19.** `list_options` replaces the four `list_*` tools, `get_trace` also lists traces and explains curation, and `memory_search` without a query lists stored facts. The old names still work.
+
+**Summaries come back as prose.** Some models labelled a summary request as data extraction, so the reply arrived as JSON. A request that opens by asking for a summary, and does not ask for a machine format, is now compiled as analysis.
+
+**No thinking for ClarifyPrompt's own calls.** `optimize_prompt` makes two model calls of its own: one labels your request, one writes the prompt. On local Ollama models that can turn thinking off, those two calls now do. Critique, clarification and premise attack still think. Set `LLM_REASONING_EFFORT` to make every call think again. Hosted and `:cloud` models behave as before.
 
 ## What's new in 1.17.0
 
@@ -610,7 +629,7 @@ Four core operations as first-class MCP tools that compose. Use any tool standal
 
 > Carried over from 1.3: persistent memory + knowledge packs + reflective learning. The curator continues to score and fit grounding sources into the target model's remaining window. `explain_last_curation` still gives you a per-call breakdown of selected vs. rejected candidates with reasons.
 
-## What's in the box (cumulative through 1.17.0)
+## What's in the box (cumulative through 1.20.0)
 
 - **Context Engine** — auto-gathers workspace rules (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.clinerules`, `clarify.md`), detects frameworks and languages from `package.json` and sibling manifests, tracks an active file excerpt, and maintains a per-session ring buffer of recent optimizations **and their outcomes**.
 - **Unified `PromptAnalyzer`** — one LLM call produces `{ category, intent, recommendedMode, confidence }` together. 10 intents: `production-code`, `brand-voice`, `stakeholder-comm`, `data-extract`, `creative-media`, `technical-spec`, `analysis`, `quick-draft`, `exploration`, `unknown`. Intent beats surface keywords on ambiguity.
@@ -620,8 +639,10 @@ Four core operations as first-class MCP tools that compose. Use any tool standal
 - **Local JSONL tracing** — every optimization writes a structured trace line (now with `shape`, `groundingSources`, `error` fields) to `$CLARIFYPROMPT_HOME/traces/YYYY-MM-DD.jsonl`. **Nothing is uploaded.** Toggle via `CLARIFYPROMPT_TRACE=off`.
 - **Unified `$CLARIFYPROMPT_HOME`** — one env var for everything ClarifyPrompt writes. Legacy `CLARIFYPROMPT_CONFIG_DIR` / `CLARIFYPROMPT_DATA_DIR` still work (deprecation hint, silenceable).
 - **Three transports** — `stdio` (default), `streamable-http` (MCP over Node `http`, stateful sessions + `/health`), and `a2a` (an **Agent-to-Agent** peer: agent card, JSON-RPC `message/send` + SSE `message/stream`, task cancellation, `input-required` clarification). One `CLARIFYPROMPT_TRANSPORT` env var; stdio behavior is byte-identical to before. The HTTP transports check `Host`/`Origin`, support a bearer token, and limit tool file access to `CLARIFYPROMPT_ALLOWED_ROOTS` ([details](#serving-over-http-streamable-http--a2a)).
-- **63 platforms, 7 categories, `verifiedAt`-dated packs, custom platforms** — 24 entries fact-verified against vendor docs (23 verified 2026-10-05; Nano Banana 3 and Wan 3.0 refreshed 2026-12-21); the rest are reported as **unverified** (`list_platforms` → `verification`) rather than silently assumed current. Sora retired; Seedance, ElevenLabs Music, and Lyria added.
+- **63 platforms, 7 categories, `verifiedAt`-dated packs, custom platforms** — 24 entries fact-verified against vendor docs (23 verified 2026-10-05; Nano Banana 3 and Wan 3.0 refreshed 2026-12-21); the rest are reported as **unverified** (`list_options` → `verification`) rather than silently assumed current. Sora retired; Seedance, ElevenLabs Music, and Lyria added.
 - **Any LLM, any provider.** One code path works with **any OpenAI-compatible API** — Ollama (local + cloud), LM Studio, vLLM, OpenAI, Google Gemini, xAI Grok, Groq, Mistral, DeepSeek, Cohere, Perplexity, Together, Fireworks, OpenRouter — plus **Anthropic Claude** directly. Reasoning models (`o1/o3/o4`, `deepseek-reasoner`, `gpt-oss`, `*-thinking`) are auto-detected and given a larger token budget so they actually produce content. [See 15+ pre-configured provider examples below](#provider-examples).
+- **Task profiles** — an optional `task` (SVG, 3D asset, OCR, transcription, cited answers, query rewrite, agent instructions) shapes what the compiled prompt must ask for.
+- **Scoped, finished prompts** — no fill-in-the-blank placeholders, length budgets per mode, and "simple" requests stay short.
 - **Apache-2.0, forever.** Open-source core, no relicensing.
 
 ## Quick Start
@@ -714,7 +735,7 @@ Add to your `.cursor/mcp.json`:
 [AI Butler](https://github.com/LumabyteCo/aibutler) is a self-hosted
 personal AI agent runtime — single Go binary, multi-channel chat, MCP
 ecosystem hub. Drop ClarifyPrompt into its `mcp.servers` config and
-the agent picks up all 25 tools as native capabilities, callable from
+the agent picks up all 19 tools as native capabilities, callable from
 any channel (web chat, terminal, Telegram, Slack, etc.). AI Butler
 discovers tools dynamically via MCP's `tools/list`, so adding /
 removing tools in ClarifyPrompt updates the agent's surface
@@ -743,11 +764,11 @@ with `clarifyprompt.`:
 ![AI Butler webchat showing the agent listing the clarifyprompt tools with one-line descriptions](docs/screenshots/aibutler/02-tool-listing.png)
 
 > 📸 **Screenshots above are from a 1.2-era integration (11 tools).**
-> Current builds expose **25 tools** — `optimize_prompt`,
+> Current builds expose **19 tools** — `optimize_prompt`,
 > `clarify_with_user`, `ground_prompt`, `critique_prompt`,
-> `compose_prompt`, `attack_premise`, `list_tasks`, plus the management / inspection / memory
+> `compose_prompt`, `attack_premise`, `list_options`, plus the management / inspection / memory
 > tools (`memory_search`, `memory_remember`, `memory_forget`,
-> `memory_list_facts`, knowledge-pack tools, traces, custom
+> knowledge-pack tools, `get_trace`, custom
 > platforms, etc.). AI Butler picks them up automatically via the
 > MCP `tools/list` discovery; no config changes needed.
 
@@ -764,8 +785,8 @@ Then run the actual optimizer for any of the 60+ supported platforms:
 
 Every optimization gets a single JSONL line in
 `~/.clarifyprompt/traces/YYYY-MM-DD.jsonl` — strictly local, never
-uploaded. The `list_traces` tool turns that into a queryable summary
-with replay support via `get_trace`:
+uploaded. The `get_trace` tool turns that into a queryable summary
+and replays any entry by id:
 
 ![list_traces table — trace ID, intent, input preview, platform, latency for recent optimizations. Below the table: a 3-point explanation of what tracing gives — privacy (local-only), observability (every optimization recorded), replay (use trace ID + get_trace to re-fetch the full system prompt)](docs/screenshots/aibutler/05-list-traces.png)
 
@@ -1173,23 +1194,29 @@ Preview the **ContextBundle** ClarifyPrompt would assemble for a given prompt �
 
 Returns the full `ContextBundle` as JSON.
 
-### `list_traces` *(new in 1.2.0)*
+### `get_trace`
 
-Summary list of recent optimization traces captured by the local tracer (when `CLARIFYPROMPT_TRACE=local`, the default).
+Read the local tracer's log (when `CLARIFYPROMPT_TRACE=local`, the default). One tool, three views:
+
+| Call | Returns |
+|---|---|
+| `{}` or `{ "day": "2026-04-22", "limit": 50 }` | Recent traces as summaries: ids, input previews, intents, target families, latencies |
+| `{ "id": "opt_xxx" }` | The full trace, including the exact system prompt, bundle summary and output (`lookback_days`, default 7) |
+| `{ "view": "curation" }` or `{ "id": "opt_xxx", "view": "curation" }` | Which grounding sources the curator selected or rejected, why, and their token cost |
+
+### `memory_search`
+
+Read persistent memory. With `query` it runs a semantic search over facts, pack chunks and past optimizations; without it, it lists the stored facts in a `scope` (default `user`), newest first.
 
 ```json
-{ "day": "2026-04-22", "limit": 50 }
+{ "query": "SOX 404 attestation", "kinds": ["pack_chunk"], "limit": 5 }
 ```
-
-Returns trace IDs, inputs previews, resolved intents, target families, and latencies — never the full system prompt (use `get_trace` for that). Omit `day` to get the most recent day with data.
-
-### `get_trace` *(new in 1.2.0)*
-
-Fetch the full trace for a single optimization by ID, including the exact system prompt, bundle summary, and output.
 
 ```json
-{ "id": "opt_xxx", "lookback_days": 7 }
+{ "scope": "user", "predicate": "prefers" }
 ```
+
+Write with `memory_remember` and remove with `memory_forget` (soft delete by fact id).
 
 ### `save_outcome` *(new in 1.2.0)*
 
@@ -1204,21 +1231,22 @@ Tell ClarifyPrompt whether a past optimization was `accepted`, `edited`, or `rej
 }
 ```
 
-### `list_categories`
+### `list_options`
 
-Lists all 7 categories with platform counts (built-in and custom) and defaults.
+The values the prompt tools accept:
 
-### `list_platforms`
+| Call | Returns |
+|---|---|
+| `{}` | All 7 categories with platform counts (built-in and custom) and defaults |
+| `{ "category": "image" }` | That category's platforms, custom ones included, with the default, custom instructions and `verification` state |
+| `{ "kind": "modes" }` | The 7 output modes |
+| `{ "kind": "tasks" }` | The task profiles below |
 
-Lists available platforms for a given category, including custom registered platforms. Shows which is the default and whether custom instructions are configured.
+> **Tool names changed in 1.20.0.** `list_categories`, `list_platforms`, `list_modes`, `list_tasks`, `list_traces`, `explain_last_curation` and `memory_list_facts` were folded into `list_options`, `get_trace` and `memory_search`. The old names still work but are no longer listed, and will be removed in the next major version.
 
-### `list_modes`
+#### Task profiles
 
-Lists all 7 output modes with descriptions.
-
-### `list_tasks`
-
-Lists the optional task profiles that shape **what** a compiled prompt must instruct, independent of platform dialect:
+A task profile shapes **what** a compiled prompt must instruct, independent of platform dialect:
 
 | Task | What the compiled prompt is forced to do | Typical category |
 |---|---|---|
@@ -1413,7 +1441,7 @@ ClarifyPrompt uses an LLM to optimize prompts. It works with **any OpenAI-compat
 | `LLM_API_KEY` | Depends | API key (not needed for local Ollama) |
 | `LLM_MODEL` | Yes | Model name/ID |
 | `LLM_TIMEOUT_MS` | No | Per-call LLM request timeout in ms. Default `30000` (30s). **Bump this for big local models** — e.g. a 50 GB `qwen3-next:80b` can take ~120s per call, which exceeds the default and would surface as a timeout. `LLM_TIMEOUT_MS=180000` is a safe value for large local models. |
-| `LLM_REASONING_EFFORT` | No | **(1.12.1+)** Reasoning level for thinking-channel models (gpt-oss, glm, `*-thinking`, deepseek-r, qwq): `low` \| `medium` \| `high`. Default `low`. These models also get a `max_tokens` floor so their reasoning trace can't starve the final answer ([#3](https://github.com/LumabyteCo/clarifyprompt-mcp/issues/3)). Ignored for non-reasoning models. |
+| `LLM_REASONING_EFFORT` | No | **(1.12.1+)** Reasoning level for thinking-channel models (gpt-oss, glm, `*-thinking`, deepseek-r, qwq): `low` \| `medium` \| `high`. When unset, calls use `low`, except that **(1.20.0+)** the two calls that classify your request and write the compiled prompt turn thinking off on local Ollama models that allow it. Set a level to make every call think. These models also get a `max_tokens` floor so their reasoning trace can't starve the final answer ([#3](https://github.com/LumabyteCo/clarifyprompt-mcp/issues/3)). Ignored for non-reasoning models. |
 | `CLARIFYPROMPT_HOME` | No | **Canonical (1.2.0+)** root for everything ClarifyPrompt writes — custom platforms, instruction `.md` files, traces, memory DB, and knowledge packs. Default: `$XDG_DATA_HOME/clarifyprompt` or `~/.clarifyprompt`. |
 | `CLARIFYPROMPT_TRACE` | No | `off` \| `local` \| `otel`. Default: `local`. Traces are strictly local JSONL; nothing is uploaded. |
 | `EMBED_API_URL` | No | **(1.3.0+)** Embedding endpoint for memory + knowledge-pack retrieval. Any OpenAI-compatible `/v1/embeddings` endpoint. Defaults to `LLM_API_URL` when unset — Ollama users just work. |
@@ -1598,7 +1626,7 @@ Drop an `AGENTS.md` / `clarify.md` / `CLAUDE.md` at your project root. Next opti
 $CLARIFYPROMPT_HOME/traces/YYYY-MM-DD.jsonl
 ```
 
-Every optimization writes one JSONL line capturing `{id, ts, sessionId, category, platform, mode, input, bundleSummary, systemPrompt, output, model, strategy, latencyMs, shape, groundingSources, error}`. Use `list_traces` for summaries and `get_trace` for full records.
+Every optimization writes one JSONL line capturing `{id, ts, sessionId, category, platform, mode, input, bundleSummary, systemPrompt, output, model, strategy, latencyMs, shape, groundingSources, error}`. Call `get_trace` with no arguments for summaries, or with an `id` for the full record.
 
 **Privacy posture:**
 
@@ -1644,7 +1672,8 @@ Supported as a first-class case. The engine auto-detects reasoners at family lev
 ```
 clarifyprompt-mcp/
   src/
-    index.ts                           MCP server entry point (25 tools, 6 resources: 1 static + 4 templates + 1 ui panel)
+    index.ts                           MCP server entry point (19 tools, 6 resources: 1 static + 4 templates + 1 ui panel)
+    tools/                             lookups.ts (list_options, get_trace, memory_search + old-name aliases)
     apps/                              MCP Apps compose panel (panel.html template + panel.ts, bundled at build time)
     engine/
       config/
@@ -1752,7 +1781,8 @@ Set environment variables in the Inspector's "Environment Variables" section bef
 | `npm run test:elicit` / `test:cancel` | Elicitation form round-trip; cancellation + progress notifications |
 | `npm run test:resources` | Resource templates, completion, and the panel resource |
 | `npm run test:packs` | Pack consistency, currency metadata, generated fallback, drift guards |
-| `npm run test:tasks` | Task-profile registry, compact-shape survival, `list_tasks`, unknown-id errors |
+| `npm run test:tasks` | Task-profile registry, compact-shape survival, `list_options` tasks, unknown-id errors |
+| `npm run test:surface` | Listed tool set, and replaced tool names returning the same results as the merged ones (no LLM) |
 | `npm run test:habits` | Deterministic Phase 5 battery: family resolver, warnings, verifiability, stretch, assumptions-first, context pressure, attack_premise, wire surface (no network/model) |
 | `npm run test:scope` | Prompt hygiene battery: placeholder detector, character budgets, complexity cues, scope overlays, media restraint, cleanup/validation passes, refreshed platform packs (no network/model) |
 | `npm run test:currency` | Report-only currency review: inventory, change detection, pack immutability, gate |

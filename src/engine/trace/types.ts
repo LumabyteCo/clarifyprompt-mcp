@@ -47,7 +47,7 @@ export interface TraceEntry {
     maxTokens: number;
     temperature: number;
   };
-  /** Pass 6 — curator decisions, for explain_last_curation + trace review. */
+  /** Pass 6 — curator decisions, shown by get_trace view "curation". */
   curation?: {
     budget: { total: number; reservedForPrompt: number; availableForGrounding: number };
     used: number;

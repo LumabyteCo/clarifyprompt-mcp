@@ -84,7 +84,7 @@ sep(`D1: server advertises ${EXPECTED_VERSION} and the 5 Day-2 tools (memory + p
 kv('server version', init.serverInfo.version);
 const tools = (await srv.rpc('tools/list', {})).tools;
 kv('tool count', tools.length);
-const day2Tools = ['load_knowledge_pack', 'list_packs', 'unload_pack', 'memory_search', 'explain_last_curation'];
+const day2Tools = ['load_knowledge_pack', 'list_packs', 'unload_pack', 'memory_search', 'get_trace'];
 const missing = day2Tools.filter(n => !tools.some(t => t.name === n));
 if (init.serverInfo.version === EXPECTED_VERSION && missing.length === 0) {
   pass(`${EXPECTED_VERSION} (matches package.json) + all 5 Day-2 tools present (server has ${tools.length} tools total)`);
@@ -142,9 +142,9 @@ else fail('optimize pipeline broken');
 if (sawPackInGrounding) pass('pack chunk surfaced in grounding sources');
 else console.log('  ⚠ pack chunk did not surface (prompt may not be similar enough to any pack section)');
 
-// ---- D5: explain_last_curation ----
-sep('D5: explain_last_curation renders a per-candidate breakdown');
-const explain = await srv.callTool('explain_last_curation', { optimization_id: opt.id });
+// ---- D5: get_trace view "curation" ----
+sep('D5: get_trace view "curation" renders a per-candidate breakdown');
+const explain = await srv.callTool('get_trace', { id: opt.id, view: 'curation' });
 kv('explanation length', explain.explanation?.length ?? 0);
 if (explain.explanation?.length > 100 && explain.raw?.selected?.length) {
   pass('curation explanation available');

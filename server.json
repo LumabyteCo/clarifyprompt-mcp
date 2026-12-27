@@ -6,12 +6,12 @@
     "url": "https://github.com/LumabyteCo/clarifyprompt-mcp",
     "source": "github"
   },
-  "version": "1.19.0",
+  "version": "1.20.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "clarifyprompt-mcp",
-      "version": "1.19.0",
+      "version": "1.20.0",
       "transport": {
         "type": "stdio"
       },
@@ -94,7 +94,7 @@
           "name": "LLM_MODEL"
         },
         {
-          "description": "Reasoning level for thinking-channel models (gpt-oss, glm, *-thinking, deepseek-r, qwq): low | medium | high. Default 'low'. These models also get a max_tokens floor so their reasoning trace can't starve the final answer and return empty content (issue #3). Ignored for non-reasoning models.",
+          "description": "Reasoning level for thinking-channel models (gpt-oss, glm, *-thinking, deepseek-r, qwq): low | medium | high. Unset: 'low', and local Ollama models that allow it do not think while classifying and compiling. Set a level to make every call think. These models also get a max_tokens floor so their reasoning trace can't starve the final answer and return empty content (issue #3). Ignored for non-reasoning models.",
           "isRequired": false,
           "format": "string",
           "isSecret": false,

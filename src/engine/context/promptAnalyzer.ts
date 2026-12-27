@@ -87,6 +87,23 @@ export function applyComplexityCue(prompt: string, intent: Intent): ComplexityMo
 }
 
 /**
+ * A request that opens by asking for a summary. Models often label these
+ * data-extract, which makes the compiled prompt demand a machine-readable
+ * schema when the reader is a person.
+ */
+export const SUMMARY_CUE_RE = /^\W*(?:(?:please|pls|kindly|can you|could you|would you|i need|i want|give me|write|make|create|draft|prepare|do)\s+)*(?:(?:a|an|the|me|us|short|quick|brief|concise|executive|one[- ]paragraph)\s+)*(?:summari[sz](?:e|es|ing)|summary|summaries|recap|tl;?dr)\b/i;
+/** Unless the same line asks for something a program would read. */
+export const MACHINE_OUTPUT_CUE_RE = /\b(extract|json|csv|ya?ml|xml|schema|fields?|machine[- ]readable|pars(?:e|ed|er|able))\b/i;
+
+/** Turn a data-extract label on a plain summary request into analysis. */
+export function applySummaryCue(prompt: string, intent: Intent): Intent {
+  if (intent !== 'data-extract') return intent;
+  // Only the request itself: a pasted document may mention anything.
+  const ask = prompt.trim().split('\n', 1)[0];
+  return SUMMARY_CUE_RE.test(ask) && !MACHINE_OUTPUT_CUE_RE.test(ask) ? 'analysis' : intent;
+}
+
+/**
  * Replaces the separate detectCategory + resolveIntent pair with a single
  * LLM call that produces all three signals coherently. Fixes the
  * "emails → document" mis-route because intent participates in the decision.
@@ -118,6 +135,7 @@ No explanation, no prose, no punctuation other than the pipes.`;
     const result = await llm.simpleGenerate(system, userPrompt, {
       temperature: 0.1,
       maxTokens: 24,
+      skipThinking: true,
     });
     return parseResponse(result.content, inputs);
   } catch (err) {
@@ -154,7 +172,7 @@ function parseResponse(content: string, inputs: AnalyzerInputs): PromptAnalysis 
     parts[2] === 'high' || parts[2] === 'medium' || parts[2] === 'low'
       ? parts[2]
       : 'medium';
-  const cue = applyComplexityCue(inputs.prompt, parsedIntent);
+  const cue = applyComplexityCue(inputs.prompt, applySummaryCue(inputs.prompt, parsedIntent));
 
   return {
     category: category as Category,

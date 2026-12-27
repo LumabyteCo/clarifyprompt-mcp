@@ -1,5 +1,5 @@
 name: memory-remember-persists
-description: 'After memory_remember inserts a fact, memory_list_facts in the same scope must include it. Proves the explicit-CRUD path (Me1) wires through to the same persistence layer reflection uses.'
+description: 'After memory_remember inserts a fact, memory_search in the same scope must include it. Proves the explicit-CRUD path (Me1) wires through to the same persistence layer reflection uses.'
 tags: [memory, crud, regression]
 setup:
   - tool: memory_remember
@@ -10,7 +10,7 @@ setup:
       scope: user
       confidence: 1.0
 input:
-  tool: memory_list_facts
+  tool: memory_search
   scope: user
   limit: 10
 expected:

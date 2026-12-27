@@ -102,6 +102,7 @@ const {
 } = await import(`${DIST}/engine/optimization/validation.js`);
 const {
   applyComplexityCue,
+  applySummaryCue,
   SIMPLICITY_CUE_RE,
   HARDENING_CUE_RE,
 } = await import(`${DIST}/engine/context/promptAnalyzer.js`);
@@ -204,6 +205,33 @@ sep('C1. simplicity cues lower mode; hardening words override');
   }
   check(SIMPLICITY_CUE_RE.test('simple') && !SIMPLICITY_CUE_RE.test('simplify'), 'cue regex respects word boundaries');
   check(HARDENING_CUE_RE.test('production-ready') && HARDENING_CUE_RE.test('unit tests'), 'hardening regex catches production/tests');
+}
+
+sep('C2. a plain summary request is not data extraction');
+{
+  const becomesAnalysis = [
+    'summarize this blog post',
+    'Summarise the meeting notes below',
+    'give me a short summary of this report',
+    'can you summarize the thread?',
+    'TL;DR this article',
+    'write an executive summary of Q3',
+    'summarize this blog post\n\n---\n\nOur JSON schema changed; extract the new fields.',
+  ];
+  for (const prompt of becomesAnalysis) {
+    check(applySummaryCue(prompt, 'data-extract') === 'analysis', `"${prompt.split('\n')[0]}" → analysis`);
+  }
+  const staysExtraction = [
+    'summarize the invoices as JSON',
+    'summarize each row into CSV',
+    'extract the dates from this summary',
+    'add a summary field to the schema',
+    'pull every price out of this page',
+  ];
+  for (const prompt of staysExtraction) {
+    check(applySummaryCue(prompt, 'data-extract') === 'data-extract', `"${prompt}" stays data-extract`);
+  }
+  check(applySummaryCue('summarize this', 'quick-draft') === 'quick-draft', 'other intents are left alone');
 }
 
 // ─────────────────────────────────────── D: system prompt / overlays

@@ -1,5 +1,5 @@
 name: memory-forget-invalidates
-description: 'After memory_remember + memory_forget(id=1), memory_list_facts must NOT include the forgotten fact. The first fact inserted in a fresh memory.db gets id=1 (deterministic because each fixture gets a fresh CLARIFYPROMPT_HOME).'
+description: 'After memory_remember + memory_forget(id=1), memory_search must NOT include the forgotten fact. The first fact inserted in a fresh memory.db gets id=1 (deterministic because each fixture gets a fresh CLARIFYPROMPT_HOME).'
 tags: [memory, crud, regression]
 setup:
   - tool: memory_remember
@@ -13,7 +13,7 @@ setup:
     args:
       id: 1
 input:
-  tool: memory_list_facts
+  tool: memory_search
   scope: user
   limit: 10
 expected:

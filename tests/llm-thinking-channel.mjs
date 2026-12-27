@@ -14,12 +14,16 @@
 
 import { fileURLToPath } from 'node:url';
 import * as path from 'node:path';
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as http from 'node:http';
+import { spawn } from 'node:child_process';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = `${REPO_ROOT}/dist`;
 
 const { LLMClient, LLMError, extractAssistantContent, isReasoningModel } = await import(`${DIST}/engine/llm/client.js`);
-const { observeResponse, characterizeThinking, isThinkingModel, isThinkingByName, _resetThinkingCache } = await import(`${DIST}/engine/llm/model-capabilities.js`);
+const { observeResponse, characterizeThinking, isThinkingModel, isThinkingByName, canSkipThinking, _resetThinkingCache } = await import(`${DIST}/engine/llm/model-capabilities.js`);
 
 // Make the suite network-free + deterministic. characterizeThinking (called
 // inside simpleGenerate) probes Ollama's /api/show; default that to "unreachable"
@@ -302,6 +306,132 @@ sep('T10: known reasoning models (gpt-5 / o-series) send the right body on the F
     (bodies[0]?.max_tokens !== undefined && bodies[0]?.temperature !== undefined) ? ok('non-reasoning model still sends max_tokens + temperature (untouched)') : bad('proactive', 'normal model body changed');
   } finally {
     globalThis.fetch = realFetch;
+  }
+}
+
+// ───────────────────────────────────────────── T11: skipping thinking
+sep('T11: thinking is turned off only where the runtime allows it and the user chose nothing');
+{
+  const bodies = [];
+  let thinkingValues;
+  const realFetch = globalThis.fetch;
+  const realEffort = process.env.LLM_REASONING_EFFORT;
+  delete process.env.LLM_REASONING_EFFORT;
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes('/api/show')) {
+      return { ok: true, json: async () => ({ capabilities: ['completion', 'thinking'], ...(thinkingValues ? { thinking: { values: thinkingValues } } : {}) }) };
+    }
+    bodies.push(JSON.parse(opts.body));
+    return { ok: true, json: async () => msg({ content: 'ok', finish_reason: 'stop' }) };
+  };
+  const effortFor = async (model, values, options, config = {}) => {
+    _resetThinkingCache();
+    thinkingValues = values;
+    bodies.length = 0;
+    const client = new LLMClient({ apiUrl: 'http://x/v1', apiKey: '', defaultModel: model, ...config });
+    await client.simpleGenerate('s', 'u', options);
+    return bodies[0].reasoning_effort;
+  };
+  const expect = (label, got, want) => (got === want ? ok(label) : bad(label, `sent ${got}, wanted ${want}`));
+  const skip = { skipThinking: true };
+  try {
+    expect('model that can turn thinking off → none', await effortFor('local-a', [false, true], skip), 'none');
+    expect('…with levels and off (qwen3.8) → none', await effortFor('local-b', [false, 'low', 'medium'], skip), 'none');
+    expect('other calls keep the default level', await effortFor('local-a', [false, true], {}), 'low');
+    expect('model that cannot turn it off (gpt-oss) → low', await effortFor('gpt-oss:20b', ['low', 'medium', 'high'], skip), 'low');
+    expect('older Ollama without the list → low', await effortFor('local-c', undefined, skip), 'low');
+    expect('cloud-hosted model is left as before', await effortFor('gemma4:31b-cloud', [false, true], skip), 'low');
+    expect('a level the user set wins', await effortFor('local-a', [false, true], skip, { reasoningEffort: 'medium' }), 'medium');
+    process.env.LLM_REASONING_EFFORT = 'low';
+    expect('LLM_REASONING_EFFORT=low turns thinking back on', await effortFor('local-a', [false, true], skip), 'low');
+    delete process.env.LLM_REASONING_EFFORT;
+    _resetThinkingCache();
+    (!canSkipThinking('local-a')) ? ok('cache reset forgets it') : bad('reset', 'still marked skippable');
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realEffort !== undefined) process.env.LLM_REASONING_EFFORT = realEffort;
+    _resetThinkingCache();
+  }
+}
+
+// ───────────────────────────────────────────── T12: end to end
+sep('T12: the running server skips thinking when it builds a prompt, not when it judges one');
+{
+  const chats = [];
+  const stub = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => { raw += d; });
+    req.on('end', () => {
+      const body = raw ? JSON.parse(raw) : {};
+      res.setHeader('content-type', 'application/json');
+      if (req.url === '/api/show') return res.end(JSON.stringify({ capabilities: ['completion', 'thinking'], thinking: { values: [false, true] } }));
+      if (req.url.endsWith('/embeddings')) return res.end(JSON.stringify({ data: [body.input].flat().map(() => ({ embedding: Array(768).fill(0.1) })) }));
+      chats.push(body);
+      const classifying = body.messages[0].content.startsWith("You are ClarifyPrompt's analysis step");
+      // A model that calls a summary "data extraction", as some really do.
+      res.end(JSON.stringify(msg({ content: classifying ? 'document|data-extract|high' : 'Summarize the post for a busy reader.', finish_reason: 'stop' })));
+    });
+  });
+  await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${stub.address().port}/v1`;
+
+  const run = async (extraEnv, calls) => {
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), 'clarify-think-'));
+    const env = { ...process.env, CLARIFYPROMPT_HOME: home, CLARIFYPROMPT_TRACE: 'off', CLARIFYPROMPT_TRANSPORT: 'stdio', LLM_API_URL: url, EMBED_API_URL: url, EMBED_DIMENSION: '768', LLM_MODEL: 'stub-thinker' };
+    delete env.LLM_REASONING_EFFORT;
+    const server = spawn(process.execPath, [`${DIST}/index.js`], { cwd: home, env: { ...env, ...extraEnv }, stdio: ['pipe', 'pipe', 'ignore'] });
+    const waiting = new Map();
+    let buffer = '';
+    server.stdout.on('data', (chunk) => {
+      buffer += chunk;
+      let nl;
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, nl);
+        buffer = buffer.slice(nl + 1);
+        try { const m = JSON.parse(line); waiting.get(m.id)?.(m); } catch { /* not a protocol line */ }
+      }
+    });
+    let id = 0;
+    const rpc = (method, params) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`timeout: ${method}`)), 30_000);
+      waiting.set(++id, (m) => { clearTimeout(timer); resolve(m); });
+      server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    });
+    try {
+      await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'thinking', version: '0' } });
+      server.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+      const seen = [];
+      for (const [name, args] of calls) {
+        chats.length = 0;
+        await rpc('tools/call', { name, arguments: args });
+        seen.push([...chats]);
+      }
+      return seen;
+    } finally {
+      server.kill();
+      await fs.rm(home, { recursive: true, force: true });
+    }
+  };
+
+  const request = 'summarize this blog post';
+  try {
+    const [built, judged] = await run({}, [
+      ['optimize_prompt', { prompt: request }],
+      ['critique_prompt', { prompt: 'Summarize the post in three bullets.', category: 'document' }],
+    ]);
+    const efforts = (list) => list.map((b) => b.reasoning_effort).join(',');
+    (built.length === 2 && efforts(built) === 'none,none') ? ok('optimize_prompt: both calls sent with thinking off') : bad('optimize', `${built.length} calls: ${efforts(built)}`);
+    // critique_prompt labels the request first (no thinking needed), then judges it.
+    const judging = judged.filter((c) => !c.messages[0].content.startsWith("You are ClarifyPrompt's analysis step"));
+    (judging.length > 0 && judging.every((c) => c.reasoning_effort === 'low')) ? ok('critique_prompt: judging and rewriting still think') : bad('critique', `${judging.length} calls: ${efforts(judging)}`);
+    const compiler = built[1]?.messages[0].content ?? '';
+    (!compiler.includes('Intent: data-extract') && compiler.includes('Intent: analysis')) ? ok('summary labelled data-extract is compiled as analysis') : bad('summary', 'compiler prompt still demands a schema');
+    const [kept] = await run({ LLM_REASONING_EFFORT: 'low' }, [['optimize_prompt', { prompt: request }]]);
+    (efforts(kept) === 'low,low') ? ok('LLM_REASONING_EFFORT=low: thinking back on') : bad('opt-back-in', efforts(kept));
+  } catch (err) {
+    bad('end to end', err.message);
+  } finally {
+    stub.close();
   }
 }
 

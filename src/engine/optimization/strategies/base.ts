@@ -371,6 +371,7 @@ Ground the optimization in the Grounding Context above when relevant. Respect pr
       temperature: shape.temperature,
       maxTokens: shape.maxTokens,
       model: context.model,
+      skipThinking: true,
       signal: context.signal,
     });
 
@@ -453,6 +454,7 @@ Ground the optimization in the Grounding Context above when relevant. Respect pr
         temperature: 0.1,
         maxTokens: shape.maxTokens,
         model: context.model,
+        skipThinking: true,
         signal: context.signal,
       });
       const out = stripOuterCodeFence(res.content.trim());

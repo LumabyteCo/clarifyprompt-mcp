@@ -7,10 +7,9 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getOptimizationEngine } from "./engine/optimization/engine.js";
-import { CATEGORIES, MODES, getPlatformById, type Category } from "./engine/config/categories.js";
+import { CATEGORIES, getPlatformById, type Category } from "./engine/config/categories.js";
 import { getConfigStore } from "./engine/config/persistence.js";
 import { getPlatformRegistry } from "./engine/config/registry.js";
-import { platformCurrency, reviewDueDays } from "./engine/config/currency.js";
 import { buildContextBundle } from "./engine/context/bundle.js";
 import { getSessionStore } from "./engine/context/sessionSignals.js";
 import { getTraceWriter } from "./engine/trace/writer.js";
@@ -23,10 +22,13 @@ import { groundPrompt } from "./engine/grounding/ground.js";
 import { critiquePrompt } from "./engine/critique/critique.js";
 import { composePrompt } from "./engine/composition/compose.js";
 import { attackPremise } from "./engine/premise/attack.js";
-import { TASK_PROFILE_IDS, isTaskProfileId, listTaskProfiles, type TaskProfileId } from "./engine/optimization/tasks.js";
+import { TASK_PROFILE_IDS, isTaskProfileId, type TaskProfileId } from "./engine/optimization/tasks.js";
 import { startTransport } from "./transport.js";
+import { CATEGORY_ENUM, LOOSE, ok, fail, type Payload } from "./tools/shared.js";
+import { hideFromToolList } from "./tools/hideFromToolList.js";
+import { DEPRECATED_TOOL_NAMES, registerLookupTools } from "./tools/lookups.js";
 
-const VERSION = "1.19.0";
+const VERSION = "1.20.0";
 
 // MCP Apps (extension io.modelcontextprotocol/ui): compose_prompt renders an
 // interactive result panel in hosts that support it (Claude Desktop, ChatGPT,
@@ -40,50 +42,11 @@ const COMPOSE_PANEL_PATH = path.join(
   "compose-panel.html",
 );
 
-const CATEGORY_ENUM = z.enum(["chat", "image", "voice", "video", "music", "code", "document"]);
 const MODE_ENUM = z.enum(["concise", "detailed", "structured", "step-by-step", "bullet-points", "technical", "simple"]);
 // Task profiles are validated in the handler (not by z.enum) so an unknown id
 // returns a friendly isError payload with the available ids — a protocol-level
 // validation error would be opaque to most hosts.
 const TASK_IDS_HINT = TASK_PROFILE_IDS.join(", ");
-
-// --- Structured-output helpers (1.7.0) ---------------------------------------
-//
-// Every tool declares an outputSchema, which makes the SDK require
-// `structuredContent` on every non-error return (validated against the schema;
-// error returns with `isError: true` skip validation — SDK mcp.js
-// validateToolOutput). The text `content` stays byte-compatible with pre-1.7
-// consumers: object payloads serialize identically, and the three list tools
-// keep their bare-array text while structuredContent wraps the array in an
-// object (the MCP spec requires object-typed structured output).
-//
-// Output schemas are deliberately permissive — all fields optional, objects
-// passthrough, variable leaves typed as unknown. They document the shape for
-// hosts without ever rejecting real engine output; the engine's TypeScript
-// types remain the source of truth.
-
-type Payload = Record<string, unknown>;
-
-function ok(payload: Payload) {
-  return {
-    content: [{ type: "text" as const, text: JSON.stringify(payload, null, 2) }],
-    structuredContent: payload,
-  };
-}
-
-function okList(key: string, arr: unknown[]) {
-  return {
-    content: [{ type: "text" as const, text: JSON.stringify(arr, null, 2) }],
-    structuredContent: { [key]: arr } as Payload,
-  };
-}
-
-function fail(payload: Payload) {
-  return {
-    content: [{ type: "text" as const, text: JSON.stringify(payload, null, 2) }],
-    isError: true as const,
-  };
-}
 
 /**
  * Friendly rejection for an unknown task profile. Returns `undefined` when the
@@ -94,13 +57,11 @@ function rejectUnknownTask(task?: string) {
   return fail({
     error: `Unknown task profile '${task}'.`,
     available_tasks: TASK_PROFILE_IDS,
-    hint: "Call list_tasks for the full descriptions, or omit `task` for the default behavior.",
+    hint: "Call list_options with kind \"tasks\" for the full descriptions, or omit `task` for the default behavior.",
   });
 }
 
 // --- Output schemas (1.7.0) ---------------------------------------------------
-
-const LOOSE = z.object({}).passthrough();
 
 const ANALYSIS_OUT = z.object({
   category: z.string(),
@@ -128,10 +89,6 @@ const OPTIMIZATION_OUT = z.object({
   validation: LOOSE,
 }).partial().passthrough();
 
-const CATEGORIES_OUT = z.object({ categories: z.array(LOOSE) }).partial().passthrough();
-const PLATFORMS_OUT = z.object({ platforms: z.array(LOOSE) }).partial().passthrough();
-const MODES_OUT = z.object({ modes: z.array(z.unknown()) }).partial().passthrough();
-const TASKS_OUT = z.object({ tasks: z.array(LOOSE) }).partial().passthrough();
 
 const PLATFORM_MUTATION_OUT = z.object({
   success: z.boolean(),
@@ -146,27 +103,6 @@ const BUNDLE_OUT = z.object({
   analysis: z.unknown(),
 }).partial().passthrough();
 
-const TRACES_LIST_OUT = z.object({
-  mode: z.string(),
-  tracesDir: z.string(),
-  day: z.string(),
-  count: z.number(),
-  entries: z.array(LOOSE),
-  message: z.string(),
-}).partial().passthrough();
-
-const TRACE_OUT = z.object({
-  id: z.string(),
-  ts: z.unknown(),
-  sessionId: z.string(),
-  category: z.string(),
-  platform: z.string(),
-  mode: z.string(),
-  model: z.string(),
-  strategy: z.string(),
-  latencyMs: z.number(),
-}).partial().passthrough();
-
 const OUTCOME_OUT = z.object({
   success: z.boolean(),
   verdict: z.string(),
@@ -174,13 +110,6 @@ const OUTCOME_OUT = z.object({
   optimizationId: z.string(),
   reflection: LOOSE,
   message: z.string(),
-}).partial().passthrough();
-
-const MEMORY_SEARCH_OUT = z.object({
-  query: z.string(),
-  kinds: z.array(z.string()),
-  count: z.number(),
-  results: z.array(LOOSE),
 }).partial().passthrough();
 
 const MEMORY_REMEMBER_OUT = z.object({
@@ -197,20 +126,6 @@ const MEMORY_REMEMBER_OUT = z.object({
 const MEMORY_FORGET_OUT = z.object({
   success: z.boolean(),
   id: z.number(),
-  message: z.string(),
-}).partial().passthrough();
-
-const FACTS_LIST_OUT = z.object({
-  scope: z.string(),
-  predicate: z.string().nullable(),
-  count: z.number(),
-  facts: z.array(LOOSE),
-}).partial().passthrough();
-
-const CURATION_OUT = z.object({
-  optimizationId: z.string(),
-  explanation: z.string(),
-  raw: z.unknown(),
   message: z.string(),
 }).partial().passthrough();
 
@@ -288,6 +203,8 @@ export function createServer(): McpServer {
     name: "clarifyprompt",
     version: VERSION,
   });
+  // Before the first registerTool(): see tools/hideFromToolList.ts.
+  hideFromToolList(server, DEPRECATED_TOOL_NAMES);
 
   // --- Tools ---
 
@@ -303,7 +220,7 @@ server.registerTool(
     category: CATEGORY_ENUM.optional().describe("Prompt category. Auto-detected via the analyzer when omitted. When provided, the analyzer can still override if it's confident the hint is wrong."),
     platform: z.string().optional().describe("Target platform ID (e.g. midjourney, dall-e, veo, runway, suno, claude, cursor, or a custom platform ID). Uses category default when omitted."),
     mode: MODE_ENUM.optional().describe("Output mode. When omitted, the engine uses the analyzer's intent-derived recommendation (e.g. production-code → technical, quick-draft → concise). When passed, user choice wins."),
-    task: z.string().optional().describe(`Optional task profile that shapes WHAT the compiled prompt must instruct (independent of platform dialect): ${TASK_IDS_HINT}. Explicit-only — never auto-inferred. See list_tasks for descriptions.`),
+    task: z.string().optional().describe(`Optional task profile that shapes WHAT the compiled prompt must instruct (independent of platform dialect): ${TASK_IDS_HINT}. Explicit-only — never auto-inferred. See list_options with kind "tasks" for descriptions.`),
     stretch: z.boolean().optional().default(false).describe("Optional stretch-ambition overlay (Phase 5): ask for 10×, not 10% — set a target that forces abandoning the safe path and state what the old design cannot do. Appended after shaping so compact models keep it. Default false → byte-identical behavior."),
     enrich_context: z.boolean().optional().default(false).describe("Use web search for context enrichment (Tavily/Brave/Serper/SerpAPI/Exa/SearXNG). Results merge into the single Grounding Context block."),
     session_id: z.string().optional().describe("Session ID to stitch related optimizations so the engine can reuse accepted prior outputs as few-shot examples. Auto-generated when omitted."),
@@ -344,97 +261,7 @@ server.registerTool(
   }
 );
 
-server.registerTool(
-  "list_categories",
-  {
-    title: "List categories",
-    description: "List all available prompt optimization categories with platform counts including custom platforms",
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    outputSchema: CATEGORIES_OUT,
-    inputSchema: {},
-  },
-  async () => {
-    const registry = getPlatformRegistry();
-    const cats = await Promise.all(CATEGORIES.map(async c => {
-      const allPlatforms = await registry.getPlatformsForCategory(c.id);
-      return {
-        id: c.id,
-        label: c.label,
-        description: c.description,
-        has_platforms: c.hasPlatforms,
-        platform_count: allPlatforms.length,
-        builtin_count: c.platforms?.length ?? 0,
-        custom_count: allPlatforms.filter(p => p.isCustom).length,
-        default_platform: c.defaultPlatform ?? null,
-        default_mode: c.defaultMode,
-      };
-    }));
-    return okList("categories", cats);
-  }
-);
-
-server.registerTool(
-  "list_platforms",
-  {
-    title: "List platforms",
-    description: "List available platforms for a category, including custom registered platforms.",
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    outputSchema: PLATFORMS_OUT,
-    inputSchema: { category: CATEGORY_ENUM.describe("Category to list platforms for") },
-  },
-  async ({ category }) => {
-    const cat = CATEGORIES.find(c => c.id === category);
-    const registry = getPlatformRegistry();
-    const platforms = await registry.getPlatformsForCategory(category);
-    const result = platforms.map(p => {
-      const currency = platformCurrency(p);
-      return {
-        id: p.id,
-        label: p.label,
-        description: p.description,
-        is_default: p.id === cat?.defaultPlatform,
-        is_custom: p.isCustom || false,
-        syntax_hints: p.syntaxHints,
-        has_instructions: !!(p.instructions || p.instructionsFile),
-        // Currency metadata (P0). Additive: `verification` is one of
-        // verified | review-due | unverified. `review-due` is a maintenance
-        // signal ("a human should re-check this"), never a claim of staleness.
-        verified_at: p.verifiedAt,
-        verification: currency.status,
-        verification_age_days: currency.ageDays,
-        review_due: currency.reviewDue,
-        review_window_days: reviewDueDays(),
-        source_url: p.sourceUrl,
-        sources: p.source ? [p.source, ...(p.sources ?? [])] : p.sources,
-      };
-    });
-    return okList("platforms", result);
-  }
-);
-
-server.registerTool(
-  "list_modes",
-  {
-    title: "List output modes",
-    description: "List available output modes for prompt optimization",
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    outputSchema: MODES_OUT,
-    inputSchema: {},
-  },
-  async () => okList("modes", MODES as unknown as unknown[])
-);
-
-server.registerTool(
-  "list_tasks",
-  {
-    title: "List task profiles",
-    description: "List the optional task profiles. A task profile shapes WHAT the compiled prompt must instruct (OCR extraction, transcription, vector/SVG illustration, grounded RAG answering, retrieval-query rewrite, agent instructions, assumptions-first restatement, 3D asset briefs), independent of which platform dialect it targets. Task profiles are explicit-only: pass `task` to optimize_prompt / ground_prompt / compose_prompt.",
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    outputSchema: TASKS_OUT,
-    inputSchema: {},
-  },
-  async () => okList("tasks", listTaskProfiles())
-);
+registerLookupTools(server);
 
 // --- Custom Platform Management ---
 
@@ -643,72 +470,6 @@ server.registerTool(
 );
 
 server.registerTool(
-  "list_traces",
-  {
-    title: "List optimization traces",
-    description: "List recent optimization traces from the local tracer. Summary only; use get_trace for full records.",
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    outputSchema: TRACES_LIST_OUT,
-    inputSchema: {
-      day: z.string().optional().describe("UTC day YYYY-MM-DD; defaults to the most recent day with data"),
-      limit: z.number().int().positive().max(500).optional().default(50),
-    },
-  },
-  async ({ day, limit }) => {
-    const tracer = getTraceWriter();
-    if (tracer.getMode() === 'off') {
-      return ok({ mode: 'off', message: 'Tracing disabled. Set CLARIFYPROMPT_TRACE=local to enable.' });
-    }
-    let targetDay = day;
-    if (!targetDay) targetDay = (await tracer.listDays())[0];
-    if (!targetDay) {
-      return ok({
-        mode: tracer.getMode(), tracesDir: tracer.getTracesDir(), entries: [],
-      });
-    }
-    const entries = await tracer.readDay(targetDay, limit ?? 50);
-    const summary = entries.map(e => ({
-      id: e.id, ts: e.ts, sessionId: e.sessionId,
-      category: e.category, platform: e.platform, mode: e.mode,
-      intent: e.bundleSummary.intent, targetFamily: e.bundleSummary.targetFamily,
-      model: e.model, latencyMs: e.latencyMs,
-      shapeBudget: e.shape?.budget, groundingSources: e.groundingSources,
-      error: e.error?.message,
-      promptPreview: e.input.originalPrompt.slice(0, 140),
-    }));
-    return ok({
-      mode: tracer.getMode(), tracesDir: tracer.getTracesDir(), day: targetDay,
-      count: summary.length, entries: summary,
-    });
-  }
-);
-
-server.registerTool(
-  "get_trace",
-  {
-    title: "Get a full trace",
-    description: "Fetch the full trace for an optimization ID, including system prompt + output. Looks back 7 days by default.",
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    outputSchema: TRACE_OUT,
-    inputSchema: {
-      id: z.string(),
-      lookback_days: z.number().int().positive().max(60).optional().default(7),
-    },
-  },
-  async ({ id, lookback_days }) => {
-    const tracer = getTraceWriter();
-    if (tracer.getMode() === 'off') {
-      return fail({ mode: 'off', message: 'Tracing disabled.' });
-    }
-    const entry = await tracer.findById(id, lookback_days ?? 7);
-    if (!entry) {
-      return fail({ error: `Trace ${id} not found within last ${lookback_days ?? 7} days.` });
-    }
-    return ok(entry as unknown as Payload);
-  }
-);
-
-server.registerTool(
   "save_outcome",
   {
     title: "Record an outcome (accept / edit / reject)",
@@ -770,42 +531,6 @@ server.registerTool(
 );
 
 server.registerTool(
-  "memory_search",
-  {
-    title: "Search persistent memory",
-    description: "Semantic search over the persistent memory store. Returns facts, pack chunks, and past optimizations ranked by vector similarity to the query. Useful for inspecting what ClarifyPrompt would retrieve for a given prompt, and for debugging curator decisions.",
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    outputSchema: MEMORY_SEARCH_OUT,
-    inputSchema: {
-      query: z.string().describe("The search query — usually the user's intent or a paraphrase of a future prompt."),
-      kinds: z.array(z.enum(['fact', 'outcome', 'pack_chunk', 'optimization'])).optional().default(['fact', 'pack_chunk'])
-        .describe("Which memory kinds to search. Default: facts + pack chunks."),
-      limit: z.number().int().positive().max(25).optional().default(5),
-    },
-  },
-  async ({ query, kinds, limit }) => {
-    const store = getMemoryStore();
-    if (!store.isHealthy()) {
-      return fail({ error: 'memory store not healthy (sqlite-vec may have failed to load)' });
-    }
-    if (!store.hasVectors()) {
-      return fail({ error: 'vector search unavailable (sqlite-vec not loaded)' });
-    }
-    const results = [];
-    for (const k of (kinds ?? ['fact', 'pack_chunk'])) {
-      const hits = await store.searchByVector(k, query, limit ?? 5);
-      results.push(...hits);
-    }
-    results.sort((a, b) => b.similarity - a.similarity);
-    return ok({
-      query, kinds: kinds ?? ['fact', 'pack_chunk'],
-      count: results.length,
-      results: results.slice(0, limit ?? 5),
-    });
-  }
-);
-
-server.registerTool(
   "memory_remember",
   {
     title: "Remember a fact",
@@ -854,11 +579,11 @@ server.registerTool(
   "memory_forget",
   {
     title: "Forget a fact",
-    description: "Invalidate (soft-delete) a fact by its id. The fact is marked invalidated_at = now and won't appear in future memory_search or grounding, but its history is preserved (bi-temporal soft-delete). Use `memory_list_facts` first to find the id you want to forget.",
+    description: "Invalidate (soft-delete) a fact by its id. The fact is marked invalidated_at = now and won't appear in future memory_search or grounding, but its history is preserved (bi-temporal soft-delete). Call `memory_search` without a query first to find the id you want to forget.",
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     outputSchema: MEMORY_FORGET_OUT,
     inputSchema: {
-      id: z.number().int().positive().describe("Fact id (from memory_remember response, memory_search result, or memory_list_facts row)."),
+      id: z.number().int().positive().describe("Fact id (from a memory_remember response or a memory_search result)."),
     },
   },
   async ({ id }) => {
@@ -878,105 +603,6 @@ server.registerTool(
       success: true,
       id,
       message: `Fact #${id} invalidated. It won't surface in future memory_search or grounding.`,
-    });
-  }
-);
-
-server.registerTool(
-  "memory_list_facts",
-  {
-    title: "List remembered facts",
-    description: "List live (non-invalidated) facts in persistent memory, optionally filtered by scope and predicate. Sorted by most-recently-observed first. Useful for inspecting what the engine knows, or finding fact ids to forget.",
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    outputSchema: FACTS_LIST_OUT,
-    inputSchema: {
-      scope: z.string().optional().default('user').describe("Memory scope to filter by. Default 'user'. Examples: 'user', 'project:myapp', 'session:abc'."),
-      predicate: z.string().optional().describe("Optional predicate filter (e.g., only 'prefers' facts)."),
-      limit: z.number().int().positive().max(100).optional().default(50).describe("Max facts to return. Default 50, hard max 100."),
-    },
-  },
-  async ({ scope, predicate, limit }) => {
-    const store = getMemoryStore();
-    if (!store.isHealthy()) {
-      return fail({ error: 'memory store not healthy' });
-    }
-    const facts = store.listLiveFacts(scope ?? 'user', predicate, limit ?? 50);
-    return ok({
-      scope: scope ?? 'user',
-      predicate: predicate ?? null,
-      count: facts.length,
-      facts: facts.map(f => ({
-        id: f.id,
-        subject: f.subjectText,
-        predicate: f.predicate,
-        object: f.objectText,
-        confidence: f.confidence,
-        source: f.source,
-        observedAt: new Date(f.observedAt).toISOString(),
-      })),
-    });
-  }
-);
-
-server.registerTool(
-  "explain_last_curation",
-  {
-    title: "Explain the last curation",
-    description: "Render a human-readable explanation of the Context Curator's decisions for the most recent (or a specified) optimization. Shows every candidate that was considered, whether it was selected or rejected, why, and how many tokens it used against the budget. Use this when an output felt off and you want to understand which grounding sources the engine chose.",
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    outputSchema: CURATION_OUT,
-    inputSchema: {
-      optimization_id: z.string().optional().describe("Optional trace ID. If omitted, explains the most recent trace."),
-      lookback_days: z.number().int().positive().max(60).optional().default(1),
-    },
-  },
-  async ({ optimization_id, lookback_days }) => {
-    const tracer = getTraceWriter();
-    if (tracer.getMode() === 'off') {
-      return fail({ error: 'tracing disabled; cannot explain curation' });
-    }
-    let entry;
-    if (optimization_id) {
-      entry = await tracer.findById(optimization_id, lookback_days ?? 1);
-      if (!entry) {
-        return fail({ error: `trace ${optimization_id} not found in last ${lookback_days} days` });
-      }
-    } else {
-      const days = await tracer.listDays();
-      if (!days.length) return fail({ error: 'no traces yet' });
-      const recent = await tracer.readDay(days[0], 1);
-      entry = recent[recent.length - 1];
-      if (!entry) return fail({ error: 'no traces yet' });
-    }
-    const c = entry.curation;
-    if (!c) {
-      return ok({
-        optimizationId: entry.id,
-        message: 'This trace pre-dates the Context Curator (1.3.0+) or ran through a fallback path. No curation log available.',
-      });
-    }
-    const lines: string[] = [];
-    lines.push(`# Curation log — ${entry.id}`);
-    lines.push(`Model: ${entry.model}  |  Strategy: ${entry.strategy}  |  Category/Mode: ${entry.category}/${entry.mode}`);
-    lines.push(`Budget: ${c.used} / ${c.budget.availableForGrounding} tokens used for grounding (reserved ${c.budget.reservedForPrompt} for prompt).`);
-    lines.push('');
-    lines.push(`## Selected (${c.selected.length} sections)`);
-    for (const s of c.selected) {
-      lines.push(`  ✔ ${s.source.padEnd(28)}  tokens=${String(s.tokens).padStart(5)}  utility=${s.utility.toFixed(2)}${s.pinned ? '  [PINNED]' : ''}  — ${s.label}`);
-    }
-    lines.push('');
-    if (c.rejected.length) {
-      lines.push(`## Rejected (${c.rejected.length})`);
-      for (const r of c.rejected) {
-        lines.push(`  ✖ ${r.source.padEnd(28)}  tokens=${String(r.tokens).padStart(5)}  utility=${r.utility.toFixed(2)}  — reason: ${r.reason}`);
-      }
-    } else {
-      lines.push(`## Rejected (0) — everything fit.`);
-    }
-    return ok({
-      optimizationId: entry.id,
-      explanation: lines.join('\n'),
-      raw: c,
     });
   }
 );

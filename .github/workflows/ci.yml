@@ -91,6 +91,10 @@ jobs:
         # non-loopback address without a token.
         run: npm run test:security && npm run test:http
 
+      - name: Tool surface (deterministic, no LLM)
+        # What tools/list advertises, and that replaced tool names still answer.
+        run: npm run test:surface
+
   # ---------------------------------------------------------------------------
   # Secret-scanning sweep. Catches accidental commits of real keys.
   # ---------------------------------------------------------------------------

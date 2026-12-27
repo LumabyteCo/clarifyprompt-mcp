@@ -4,6 +4,32 @@ All notable changes to **ClarifyPrompt MCP** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.20.0] — 2026-12-27
+
+**A smaller tool list (25 → 19), and summaries that stay prose.** Nine read-only lookup tools are now three; the old names are still callable with the same arguments and results.
+
+### Changed
+
+- **No thinking for ClarifyPrompt's own two calls** (classify the request, write the compiled prompt) on local Ollama models that report they can turn it off. Critique, clarification, premise attack and memory reflection still think. Set `LLM_REASONING_EFFORT=low|medium|high` to make every call think, as before. Hosted and `:cloud` models, and models that cannot turn thinking off (gpt-oss), behave as before.
+- **`list_options`** replaces `list_categories`, `list_platforms`, `list_modes` and `list_tasks` (`kind`, plus `category` for platforms).
+- **`get_trace`** now also lists traces (no arguments, replacing `list_traces`) and explains curation (`view: "curation"`, replacing `explain_last_curation`).
+- **`memory_search`** without a `query` lists stored facts (`scope`, `predicate`), replacing `memory_list_facts`.
+
+### Deprecated
+
+- `list_categories`, `list_platforms`, `list_modes`, `list_tasks`, `list_traces`, `explain_last_curation`, `memory_list_facts`: no longer in `tools/list`, still callable. They will be removed in the next major version. Hosts only offer listed tools to the model, so anything that names these in a permission allowlist should switch to the new names.
+
+### Fixed
+
+- **A plain summary request is no longer treated as data extraction.** Some models labelled `summarize this blog post` as `data-extract`, so the compiled prompt asked for a machine-readable schema and the reply came back as JSON. A request that opens by asking for a summary, and does not ask for JSON, CSV, a schema or fields, is now compiled as analysis.
+
+### Added
+
+- **A with-and-without comparison** (`evals/with-vs-without/`): the same request to the same model, sent straight to chat or compiled by `optimize_prompt` first, for code, an image prompt, a blog summary and a spreadsheet. Fixed pass/fail checks, every input and raw reply saved, a branded GIF at the top of the README (plus an MP4), and steps to try it in Claude Desktop.
+- **`npm run test:surface`**: checks the listed tool set and that each replaced name returns the same result as its replacement. In `test:all` and CI.
+
 ## [1.19.0] — 2026-12-21
 
 **Scope-aware, validated prompt compilation plus Phase 5 prompt habits.** Compiled prompts are finished, scoped artifacts — no fill-in-the-blank slots, no 5,000-character specifications, no invented brands or durations — and critique/verification gained deterministic judge-independence and context-pressure warnings, a `verifiability` dimension, `stretch`, `assumptions-first`, and `attack_premise`. Additive: no tool removed or renamed; one new tool (`attack_premise`, 25 total); all new flags default off.

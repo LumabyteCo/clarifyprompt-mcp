@@ -2,6 +2,7 @@ import {
   isThinkingModel,
   isThinkingByName,
   characterizeThinking,
+  canSkipThinking,
   observeResponse,
 } from './model-capabilities.js';
 
@@ -146,7 +147,8 @@ export interface ChatCompletionRequest {
    * client auto-applies its configured default to detected reasoning models
    * (see isReasoningModel) and sends nothing for everyone else.
    */
-  reasoning_effort?: ReasoningEffort;
+  /** `'none'` turns thinking off; only sent where the runtime says that works. */
+  reasoning_effort?: ReasoningEffort | 'none';
 }
 
 export interface ChatCompletionResponse {
@@ -182,6 +184,8 @@ const DEFAULT_CONFIG: Partial<LLMConfig> = {
 export class LLMClient {
   private config: LLMConfig;
   private isAnthropic: boolean;
+  /** True when the user set a reasoning level; it then applies to every call. */
+  private effortChosen: boolean;
 
   constructor(config: Partial<LLMConfig> = {}) {
     const apiUrl = config.apiUrl
@@ -204,14 +208,15 @@ export class LLMClient {
     const envTimeoutMs = Number(process.env.LLM_TIMEOUT_MS);
     const envTimeoutValid = Number.isFinite(envTimeoutMs) && envTimeoutMs > 0;
 
+    const chosenEffort = config.reasoningEffort ?? parseReasoningEffort(process.env.LLM_REASONING_EFFORT);
+    this.effortChosen = chosenEffort !== undefined;
+
     this.config = {
       apiUrl,
       apiKey,
       defaultModel,
       timeout: config.timeout || (envTimeoutValid ? envTimeoutMs : DEFAULT_CONFIG.timeout),
-      reasoningEffort: config.reasoningEffort
-        ?? parseReasoningEffort(process.env.LLM_REASONING_EFFORT)
-        ?? 'low',
+      reasoningEffort: chosenEffort ?? 'low',
     };
 
     this.isAnthropic = apiUrl.includes('anthropic.com');
@@ -227,7 +232,10 @@ export class LLMClient {
    * common (non-reasoning) path stays byte-identical. Returns undefined when
    * nothing should be sent.
    */
-  private resolveReasoningEffort(model: string, explicit?: ReasoningEffort): ReasoningEffort | undefined {
+  private resolveReasoningEffort(
+    model: string,
+    explicit?: ReasoningEffort | 'none',
+  ): ReasoningEffort | 'none' | undefined {
     if (explicit) return explicit;
     return isThinkingModel(model) ? this.config.reasoningEffort : undefined;
   }
@@ -435,6 +443,13 @@ export class LLMClient {
     temperature?: number;
     maxTokens?: number;
     reasoningEffort?: ReasoningEffort;
+    /**
+     * For calls that only label a request or rewrite it as a prompt, where a
+     * thinking trace adds little. Thinking is turned off when
+     * the runtime says the model allows it and the user has not set
+     * LLM_REASONING_EFFORT.
+     */
+    skipThinking?: boolean;
     signal?: AbortSignal;
   }): Promise<{ content: string; tokensUsed: number }> {
     const model = options?.model ?? this.config.defaultModel;
@@ -454,7 +469,8 @@ export class LLMClient {
       ],
       temperature: options?.temperature,
       max_tokens: options?.maxTokens,
-      reasoning_effort: options?.reasoningEffort,
+      reasoning_effort: options?.reasoningEffort
+        ?? (options?.skipThinking && !this.effortChosen && canSkipThinking(model) ? 'none' : undefined),
       signal: options?.signal,
     });
 

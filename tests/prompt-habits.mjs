@@ -10,7 +10,7 @@
 //   D. assumptions-first profile + extended agent-instructions
 //   E. context-pressure warning from synthetic curation (+ engine wiring)
 //   F. attack_premise standalone tool + pinned benchmark grounding
-//   G. MCP wire surface (tools/list, list_tasks count, attack_premise call)
+//   G. MCP wire surface (tools/list, task-profile count, attack_premise call)
 //
 // Usage: node tests/prompt-habits.mjs   (run `npm run build` first)
 
@@ -450,7 +450,7 @@ sep('E2. benchmark sources reuse pinned-source sanitization + grounding');
 }
 
 // ─────────────────────────────────────── F: MCP wire
-sep('F1. wire — tools/list, list_tasks, attack_premise + compose warnings over MCP');
+sep('F1. wire — tools/list, task profiles, attack_premise + compose warnings over MCP');
 {
   // Local mock OpenAI-compatible endpoint for the spawned server.
   const mockServer = http.createServer((req, res) => {
@@ -544,10 +544,10 @@ sep('F1. wire — tools/list, list_tasks, attack_premise + compose warnings over
     check(!!byName.get('compose_prompt')?.inputSchema?.properties?.stretch, 'compose_prompt advertises stretch');
     check(!!byName.get('attack_premise')?.inputSchema?.properties?.benchmark, 'attack_premise advertises benchmark');
 
-    const listed = await rpc('tools/call', { name: 'list_tasks', arguments: {} });
+    const listed = await rpc('tools/call', { name: 'list_options', arguments: { kind: 'tasks' } });
     const tasks = JSON.parse(listed.content[0].text);
-    check(tasks.length === 8, 'list_tasks returns 8 profiles');
-    check(tasks.some((t) => t.id === 'assumptions-first'), 'list_tasks includes assumptions-first');
+    check(tasks.length === 8, 'list_options returns 8 task profiles');
+    check(tasks.some((t) => t.id === 'assumptions-first'), 'task profiles include assumptions-first');
 
     const premiseRes = await rpc('tools/call', {
       name: 'attack_premise',

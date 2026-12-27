@@ -21,6 +21,9 @@
 
 const thinkingCache = new Map<string, boolean>();
 
+// Local models the runtime says can also run with thinking off.
+const thinkingOptional = new Set<string>();
+
 /**
  * Last-resort name heuristic, used only when the runtime can't tell us (e.g. a
  * non-Ollama OpenAI-compatible gateway). NOT the source of truth — the runtime
@@ -32,6 +35,16 @@ export function isThinkingByName(model: string): boolean {
 
 export function cachedThinking(model: string): boolean | undefined {
   return thinkingCache.get(model);
+}
+
+/**
+ * May this model be asked not to think? Only when the runtime says so itself:
+ * Ollama's /api/show lists `false` among a model's `thinking.values`. Some
+ * families (gpt-oss, some glm builds) cannot turn it off and do not list it.
+ * Cloud-hosted models are left as they are.
+ */
+export function canSkipThinking(model: string): boolean {
+  return thinkingOptional.has(model);
 }
 
 /** Once a model is known to think, it stays that way for the session. */
@@ -54,11 +67,15 @@ export function observeResponse(
 
 /**
  * Ask the Ollama runtime directly. Its native /api/show sits next to the
- * OpenAI-compatible /v1 surface (…:11434/v1 → …:11434/api/show). Returns
- * true/false from the reported capabilities, or null when the endpoint isn't
- * Ollama / is unreachable. Never throws.
+ * OpenAI-compatible /v1 surface (…:11434/v1 → …:11434/api/show). Reports
+ * whether the model thinks and whether that can be turned off, or null when the
+ * endpoint isn't Ollama / is unreachable. Never throws.
  */
-async function ollamaThinkingCapability(apiUrl: string, apiKey: string, model: string): Promise<boolean | null> {
+async function ollamaThinkingCapability(
+  apiUrl: string,
+  apiKey: string,
+  model: string,
+): Promise<{ thinks: boolean; optional: boolean } | null> {
   const base = apiUrl.replace(/\/v1\/?$/, '');
   try {
     const res = await fetch(`${base}/api/show`, {
@@ -68,9 +85,13 @@ async function ollamaThinkingCapability(apiUrl: string, apiKey: string, model: s
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
-    const body = (await res.json()) as { capabilities?: unknown };
+    const body = (await res.json()) as { capabilities?: unknown; thinking?: { values?: unknown } };
     if (!Array.isArray(body.capabilities)) return null;
-    return body.capabilities.includes('thinking');
+    const values = body.thinking?.values;
+    return {
+      thinks: body.capabilities.includes('thinking'),
+      optional: Array.isArray(values) && values.includes(false),
+    };
   } catch {
     return null;
   }
@@ -85,8 +106,9 @@ export async function characterizeThinking(model: string, opts: { apiUrl: string
   const cached = thinkingCache.get(model);
   if (cached !== undefined) return cached;
   const fromRuntime = await ollamaThinkingCapability(opts.apiUrl, opts.apiKey, model);
-  const thinking = fromRuntime ?? isThinkingByName(model);
+  const thinking = fromRuntime?.thinks ?? isThinkingByName(model);
   thinkingCache.set(model, thinking);
+  if (fromRuntime?.thinks && fromRuntime.optional && !/[-:]cloud$/i.test(model)) thinkingOptional.add(model);
   return thinking;
 }
 
@@ -98,4 +120,5 @@ export function isThinkingModel(model: string): boolean {
 /** Test helper. */
 export function _resetThinkingCache(): void {
   thinkingCache.clear();
+  thinkingOptional.clear();
 }

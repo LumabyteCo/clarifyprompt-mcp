@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
+import * as http from 'node:http';
 
 const DIST = `${REPO_ROOT}/dist`;
 const SERVER = `${DIST}/index.js`;
@@ -92,15 +93,16 @@ await srv.rpc('notifications/initialized', {}).catch(() => {});
 const pkg = JSON.parse(await import('node:fs').then(fs => fs.promises.readFile('./package.json', 'utf-8')));
 const EXPECTED_VERSION = pkg.version;
 const REQUIRED_TOOLS = [
-  // Pre-1.4 (16 tools)
-  'optimize_prompt', 'list_categories', 'list_platforms', 'list_modes',
+  // Core + platform management
+  'optimize_prompt', 'list_options',
   'register_platform', 'update_platform', 'unregister_platform',
-  'inspect_context', 'list_traces', 'get_trace',
-  'save_outcome', 'memory_search', 'explain_last_curation',
+  // Inspection + memory + packs
+  'inspect_context', 'get_trace',
+  'save_outcome', 'memory_search', 'memory_remember', 'memory_forget',
   'load_knowledge_pack', 'list_packs', 'unload_pack',
-  // 1.4+ (4 new tools)
+  // 1.4+ pipeline
   'clarify_with_user', 'ground_prompt', 'critique_prompt', 'compose_prompt',
-  // Phase 5 (1 new tool)
+  // Phase 5
   'attack_premise',
 ];
 
@@ -159,6 +161,24 @@ sep('D3: mode is analyzer-derived when omitted, user-driven when passed');
 // ---------------- D4: target-model shaping differs across models ------------
 sep('D4: system prompt size adapts to downstream model (compact vs rich)');
 {
+  // The shape follows from the model's name, so a stub answers the calls. Loading
+  // these two models for real can take most of a machine's memory.
+  const stub = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', d => { raw += d; });
+    req.on('end', () => {
+      res.setHeader('content-type', 'application/json');
+      if (req.url.endsWith('/embeddings')) {
+        const inputs = [JSON.parse(raw).input].flat();
+        return res.end(JSON.stringify({ data: inputs.map(() => ({ embedding: Array(768).fill(0.1) })) }));
+      }
+      if (!req.url.endsWith('/chat/completions')) { res.statusCode = 404; return res.end('{}'); }
+      res.end(JSON.stringify({ choices: [{ message: { content: 'Summarize the repository for a new contributor.' }, finish_reason: 'stop' }], usage: { total_tokens: 12 } }));
+    });
+  });
+  await new Promise(resolve => stub.listen(0, '127.0.0.1', resolve));
+  const stubUrl = `http://127.0.0.1:${stub.address().port}/v1`;
+
   // Use spawned child processes so each can set its own LLM_MODEL.
   async function captureShape(model) {
     const { result } = await runChildJob(model, {
@@ -168,13 +188,14 @@ sep('D4: system prompt size adapts to downstream model (compact vs rich)');
         mode: 'detailed',
         category: 'document',
         platform: 'claude',
-        cwd: '/Users/ar/Code/clarifyprompt-mcp',
+        cwd: REPO_ROOT,
         skipIntentResolution: true,
       },
-    });
+    }, { LLM_API_URL: stubUrl, EMBED_API_URL: stubUrl });
     return result;
   }
   const [small, large] = await Promise.all([captureShape(MODELS.small), captureShape(MODELS.large)]);
+  stub.close();
   kv('llama3.2:3b  shape', `${small.shape.systemPromptBudget}  maxTokens=${small.shape.maxTokens}  T=${small.shape.temperature}`);
   kv('qwen14b     shape', `${large.shape.systemPromptBudget}  maxTokens=${large.shape.maxTokens}  T=${large.shape.temperature}`);
   if (small.shape.systemPromptBudget === 'compact' && large.shape.systemPromptBudget !== 'compact') {
@@ -238,7 +259,7 @@ sep('D6: legacy CLARIFYPROMPT_CONFIG_DIR maps to CLARIFYPROMPT_HOME with hint');
   await srv2.rpc('notifications/initialized', {}).catch(() => {});
   // Trigger a write into the config/trace dirs
   await srv2.callTool('inspect_context', { prompt: 'hello', skip_intent_resolution: true });
-  const traces = await srv2.callTool('list_traces', {});
+  const traces = await srv2.callTool('get_trace', {});
   kv('legacy tracesDir', traces.tracesDir);
   const hintSeen = srv2.stderr().includes('Using legacy CLARIFYPROMPT_CONFIG_DIR');
   if (traces.tracesDir.startsWith(legacyHome)) pass(`traces written under legacy home: ${legacyHome}`);
@@ -341,13 +362,14 @@ if (process.exitCode) {
 }
 
 // ------------- helper: child-proc job (for the per-model D4 test) ----------
-async function runChildJob(model, job) {
+async function runChildJob(model, job, extraEnv = {}) {
   return new Promise((resolve, reject) => {
     const env = {
       ...process.env,
       LLM_MODEL: model,
       CLARIFYPROMPT_TRACE: 'off',
       CLARIFYPROMPT_HOME: HOME,
+      ...extraEnv,
     };
     const proc = spawn(process.execPath, [RUNNER, JSON.stringify({ ...job, model })], { env });
     let stdout = '', stderr = '';
