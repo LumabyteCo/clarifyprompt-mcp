@@ -28,7 +28,7 @@ import { CATEGORY_ENUM, LOOSE, ok, fail, type Payload } from "./tools/shared.js"
 import { hideFromToolList } from "./tools/hideFromToolList.js";
 import { DEPRECATED_TOOL_NAMES, registerLookupTools } from "./tools/lookups.js";
 
-const VERSION = "1.20.0";
+const VERSION = "1.21.0";
 
 // MCP Apps (extension io.modelcontextprotocol/ui): compose_prompt renders an
 // interactive result panel in hosts that support it (Claude Desktop, ChatGPT,
@@ -280,7 +280,7 @@ server.registerTool(
       description: z.string().describe("Short description"),
       syntax_hints: z.array(z.string()).optional(),
       instructions: z.string().optional(),
-      instructions_file: z.string().optional(),
+      instructions_file: z.string().optional().describe("Path to a .md, .markdown or .txt file, relative to the instructions folder or absolute."),
     },
   },
   async ({ id, category, label, description, syntax_hints, instructions, instructions_file }) => {
@@ -338,7 +338,7 @@ server.registerTool(
       syntax_hints: z.array(z.string()).optional(),
       syntax_hints_append: z.array(z.string()).optional(),
       instructions: z.string().optional(),
-      instructions_file: z.string().optional(),
+      instructions_file: z.string().optional().describe("Path to a .md, .markdown or .txt file, relative to the instructions folder or absolute."),
     },
   },
   async ({ id, category, label, description, syntax_hints, syntax_hints_append, instructions, instructions_file }) => {
@@ -617,7 +617,7 @@ server.registerTool(
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     outputSchema: PACK_LOAD_OUT,
     inputSchema: {
-      source: z.string().describe("Local file path, HTTPS URL, or inline markdown body (auto-detected)."),
+      source: z.string().describe("Local .md, .markdown or .txt file path, public HTTPS URL, or inline markdown body (auto-detected)."),
       source_type: z.enum(['auto', 'local', 'url', 'inline', 'registry']).optional().default('auto')
         .describe("Override source-type detection. `registry` marks a pack as community-sourced."),
       scope: z.string().optional().describe("Scope to load under (e.g. 'user', 'project:myapp'). Defaults to pack frontmatter or 'user'."),

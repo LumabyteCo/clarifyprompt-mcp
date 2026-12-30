@@ -20,6 +20,8 @@ A **context-aware MCP prompt compiler** that turns a rough, low-signal request i
 
 Send a prompt from Claude Desktop, Cursor, Claude Code, or any MCP host. ClarifyPrompt reads your workspace rules, active file, git state and memory, resolves what you're actually trying to do, and compiles the prompt with the right structure, verified platform guidance when available, and explicit acceptance checks. It can attack the premise before drafting, demand observable success criteria, flag a same-family judge, and warn when context is crowding out the signal.
 
+> **New in 1.21.0: tighter limits on what a tool call can load.** Knowledge packs and `instructions_file` must be `.md`, `.markdown` or `.txt`, so an assistant can't be talked into loading `.env` or a private key. Pack URLs must be public, over stdio too. If you load packs from `localhost` or a private network, set `CLARIFYPROMPT_ALLOW_PRIVATE_PACK_URLS=1`.
+>
 > **New in 1.20.0: a shorter tool list, and summaries that stay prose.** Nine read-only lookup tools are now three (25 → 19); the old names still work. A plain summary request is no longer compiled as data extraction. On local Ollama models that allow it, ClarifyPrompt's own classify and write calls now run with thinking off; set `LLM_REASONING_EFFORT` to turn it back on.
 >
 > **New in 1.19.0: scope-aware prompt hygiene + prompt habits.** Compiled prompts never contain bracketed placeholders (`[Name]`, `{{var}}`, `<date>`) — a cleanup pass removes them and `optimize_prompt` post-validates. "simple"/"basic"/"quick" requests stay short (quick-draft → concise), character budgets cap each mode/category and long originals raise the cap, media prompts avoid invented brands, durations, shot lists, and resolutions, and the Nano Banana 3 / Wan 3.0 packs were refreshed. Adds deterministic `judge_same_family` and `context_pressure` warnings, a 7th default critique dimension **`verifiability`**, the **MAKE SUCCESS CHECKABLE** base principle, optional **`stretch`** ambition overlay on `optimize_prompt` / `ground_prompt` / `compose_prompt`, the **`assumptions-first`** task profile (8 total), extended `agent-instructions` with two-way/one-way doors and trust rungs, and the standalone **`attack_premise`** tool (25 tools) with pinned `benchmark` sources. `metadata` exposes `promptChars`, `estimatedPromptTokens`, and `charBudget`; `validation` reports any post-check failure.
@@ -127,6 +129,16 @@ Nothing in that one-line prompt mentioned the `CLARIFYPROMPT_HTTP_*` naming conv
 **3 — It can run the whole pipeline.** clarify → ground/optimize → critique → revise, in one `compose_prompt` call — see **Previously in 1.4.0 — the composable pipeline** below.
 
 > <a name="provenance"></a>**Provenance.** Image outputs captured via `glm-5.2:cloud`, the grounded code output via `qwen3-coder:480b-cloud` — both [Ollama](https://ollama.com) cloud models served over Ollama's OpenAI-compatible endpoint (`LLM_API_URL=http://localhost:11434/v1`), run through `optimize_prompt` against this repo on 2026-06-22 (the Nano Banana capture added 2026-07-03, same `glm-5.2:cloud` model). ClarifyPrompt is model-agnostic (any OpenAI-compatible API, local or hosted); outputs are model-dependent — yours will differ in wording, not in structure.
+
+## What's new in 1.21.0
+
+**Only documents load from disk.** `load_knowledge_pack` paths and a platform's `instructions_file` must be `.md`, `.markdown` or `.txt`, with symlinks followed before the check. Their contents are sent to your model, so before this release an assistant that read hostile text could be talked into loading a file such as `.env`. A secret saved inside a Markdown or text file is not protected by this.
+
+**Pack URLs must be public, over stdio too.** Addresses on your machine or private network are refused, redirects included. To use your own private pack server, set `CLARIFYPROMPT_ALLOW_PRIVATE_PACK_URLS=1`. Cloud metadata addresses stay blocked.
+
+**Trace log limits.** A day's trace file stops at 50 MB, and new trace files are readable only by you.
+
+**Upgrading:** rename any pack or instructions file with another extension to `.md` or `.txt`.
 
 ## What's new in 1.20.0
 
@@ -629,7 +641,7 @@ Four core operations as first-class MCP tools that compose. Use any tool standal
 
 > Carried over from 1.3: persistent memory + knowledge packs + reflective learning. The curator continues to score and fit grounding sources into the target model's remaining window. `explain_last_curation` still gives you a per-call breakdown of selected vs. rejected candidates with reasons.
 
-## What's in the box (cumulative through 1.20.0)
+## What's in the box (cumulative through 1.21.0)
 
 - **Context Engine** — auto-gathers workspace rules (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.clinerules`, `clarify.md`), detects frameworks and languages from `package.json` and sibling manifests, tracks an active file excerpt, and maintains a per-session ring buffer of recent optimizations **and their outcomes**.
 - **Unified `PromptAnalyzer`** — one LLM call produces `{ category, intent, recommendedMode, confidence }` together. 10 intents: `production-code`, `brand-voice`, `stakeholder-comm`, `data-extract`, `creative-media`, `technical-spec`, `analysis`, `quick-draft`, `exploration`, `unknown`. Intent beats surface keywords on ambiguity.
@@ -1289,7 +1301,7 @@ Register a new custom AI platform for prompt optimization.
 | `description` | Yes | Short description |
 | `syntax_hints` | No | Platform-specific syntax hints |
 | `instructions` | No | Inline optimization instructions |
-| `instructions_file` | No | Path to a `.md` file with detailed instructions |
+| `instructions_file` | No | Path to a `.md`, `.markdown` or `.txt` file with detailed instructions |
 
 ### `update_platform`
 
@@ -1413,6 +1425,8 @@ load_knowledge_pack({ source: "/path/to/my-team-style-guide.md", scope: "project
 load_knowledge_pack({ source: "./node_modules/clarifyprompt-mcp/packs/sox-compliance.md", scope: "session" })
 ```
 
+Local packs must be `.md`, `.markdown` or `.txt` files, because their contents are sent to the model. URLs must be public; to use your own private pack server, set `CLARIFYPROMPT_ALLOW_PRIVATE_PACK_URLS=1`.
+
 ### Scopes
 
 - **`user`** — persisted in `$CLARIFYPROMPT_HOME` and available across every project on this machine.
@@ -1443,6 +1457,7 @@ ClarifyPrompt uses an LLM to optimize prompts. It works with **any OpenAI-compat
 | `LLM_TIMEOUT_MS` | No | Per-call LLM request timeout in ms. Default `30000` (30s). **Bump this for big local models** — e.g. a 50 GB `qwen3-next:80b` can take ~120s per call, which exceeds the default and would surface as a timeout. `LLM_TIMEOUT_MS=180000` is a safe value for large local models. |
 | `LLM_REASONING_EFFORT` | No | **(1.12.1+)** Reasoning level for thinking-channel models (gpt-oss, glm, `*-thinking`, deepseek-r, qwq): `low` \| `medium` \| `high`. When unset, calls use `low`, except that **(1.20.0+)** the two calls that classify your request and write the compiled prompt turn thinking off on local Ollama models that allow it. Set a level to make every call think. These models also get a `max_tokens` floor so their reasoning trace can't starve the final answer ([#3](https://github.com/LumabyteCo/clarifyprompt-mcp/issues/3)). Ignored for non-reasoning models. |
 | `CLARIFYPROMPT_HOME` | No | **Canonical (1.2.0+)** root for everything ClarifyPrompt writes — custom platforms, instruction `.md` files, traces, memory DB, and knowledge packs. Default: `$XDG_DATA_HOME/clarifyprompt` or `~/.clarifyprompt`. |
+| `CLARIFYPROMPT_ALLOW_PRIVATE_PACK_URLS` | No | Set to `1` to load knowledge packs from `localhost` or a private network over stdio. Off by default; cloud metadata addresses stay blocked, and it is ignored over HTTP. |
 | `CLARIFYPROMPT_TRACE` | No | `off` \| `local` \| `otel`. Default: `local`. Traces are strictly local JSONL; nothing is uploaded. |
 | `EMBED_API_URL` | No | **(1.3.0+)** Embedding endpoint for memory + knowledge-pack retrieval. Any OpenAI-compatible `/v1/embeddings` endpoint. Defaults to `LLM_API_URL` when unset — Ollama users just work. |
 | `EMBED_API_KEY` | No | **(1.3.0+)** Embedding API key. Defaults to `LLM_API_KEY` when unset; not needed for local Ollama. |
@@ -1775,7 +1790,7 @@ Set environment variables in the Inspector's "Environment Variables" section bef
 | `npm run test:day2` | Day-2 memory + curator + reflection battery |
 | `npm run test:reasoning` | Reasoning-model coverage (chain-of-thought maxTokens bump) |
 | `npm run test:wire` | MCP-wire smoke test (server boots, tools list, initialize round-trips) |
-| `npm run test:security` | HTTP-transport security checks: Host/Origin allowlist, bearer token, folder limits, public-only pack URLs (no LLM) |
+| `npm run test:security` | HTTP-transport security checks: Host/Origin allowlist, bearer token, folder limits, public-only pack URLs. Also the guards on every transport: document-only file loading, private addresses, trace log limits (no LLM) |
 | `npm run test:http` / `test:a2a` | HTTP and A2A transports end to end, including the security checks above |
 | `npm run test:thinking` | Thinking-channel regressions (empty content, `temperature` / `max_completion_tokens` handling) |
 | `npm run test:elicit` / `test:cancel` | Elicitation form round-trip; cancellation + progress notifications |

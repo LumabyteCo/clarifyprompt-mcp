@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.21.0] — 2026-12-30
+
+**Tighter limits on what a tool call can load.** Files must be Markdown or text, and pack URLs must be public, on every transport.
+
+### Security
+
+- **Only Markdown and text files can be loaded from disk.** `load_knowledge_pack` paths and `register_platform` / `update_platform` `instructions_file` accept `.md`, `.markdown` and `.txt`, on every transport. Symlinks are followed before the check, and instructions files are checked again each time they are read. Before this, an assistant talked into it could load a file such as `.env` over stdio, and its contents would be sent to the configured model.
+- **Pack URLs reach public addresses only, over stdio too.** Redirects are included, and packs are capped at 5 MB. The HTTP transports have worked this way since 1.17.0.
+- **Trace log limits.** A day's trace file stops at 50 MB, and new trace files are readable only by the user running the server.
+
+### Added
+
+- `CLARIFYPROMPT_ALLOW_PRIVATE_PACK_URLS=1`: load packs from a private server over stdio. Link-local and cloud metadata addresses stay blocked, and the setting is ignored over HTTP.
+
+### Upgrading
+
+- A pack or instructions file with another extension is now refused. Rename it to `.md` or `.txt`. A platform that already points at one keeps working without those instructions, and the server logs a warning.
+- Loading packs from `localhost` or a company network needs the new setting.
+
 ## [1.20.0] — 2026-12-27
 
 **A smaller tool list (25 → 19), and summaries that stay prose.** Nine read-only lookup tools are now three; the old names are still callable with the same arguments and results.

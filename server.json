@@ -6,12 +6,12 @@
     "url": "https://github.com/LumabyteCo/clarifyprompt-mcp",
     "source": "github"
   },
-  "version": "1.20.0",
+  "version": "1.21.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "clarifyprompt-mcp",
-      "version": "1.20.0",
+      "version": "1.21.0",
       "transport": {
         "type": "stdio"
       },
@@ -71,6 +71,13 @@
           "format": "string",
           "isSecret": false,
           "name": "CLARIFYPROMPT_ALLOWED_ROOTS"
+        },
+        {
+          "description": "stdio only: set to 1 to load knowledge packs from localhost or a private network. Cloud metadata addresses stay blocked. Ignored over HTTP.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "CLARIFYPROMPT_ALLOW_PRIVATE_PACK_URLS"
         },
         {
           "description": "LLM API endpoint URL (OpenAI-compatible or Anthropic)",

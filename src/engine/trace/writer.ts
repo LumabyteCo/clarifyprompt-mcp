@@ -4,13 +4,16 @@ import type { TraceEntry, TraceMode } from './types.js';
 import { getPaths } from '../config/paths.js';
 
 const TRACE_ENV = 'CLARIFYPROMPT_TRACE';
+/** One day's file stops growing here, so a runaway caller can't fill the disk. */
+const MAX_DAY_BYTES = 50 * 1024 * 1024;
 
 export class TraceWriter {
   private mode: TraceMode;
   private tracesDir: string;
   private initialized = false;
+  private fullDayWarned = '';
 
-  constructor() {
+  constructor(private readonly maxDayBytes = MAX_DAY_BYTES) {
     this.mode = resolveMode();
     this.tracesDir = getPaths().tracesDir;
   }
@@ -33,8 +36,19 @@ export class TraceWriter {
 
     try {
       await this.ensureInit();
-      const filePath = path.join(this.tracesDir, `${currentDateStamp()}.jsonl`);
-      await fs.appendFile(filePath, JSON.stringify(entry) + '\n', 'utf-8');
+      const day = currentDateStamp();
+      const filePath = path.join(this.tracesDir, `${day}.jsonl`);
+      const line = JSON.stringify(entry) + '\n';
+      const size = await fs.stat(filePath).then(s => s.size, () => 0);
+      if (size + Buffer.byteLength(line) > this.maxDayBytes) {
+        if (this.fullDayWarned !== day) {
+          this.fullDayWarned = day;
+          console.error(`[TraceWriter] ${filePath} reached its daily size limit; entries that don't fit are not logged.`);
+        }
+        return;
+      }
+      // Traces hold prompts: new files are readable by this user only.
+      await fs.appendFile(filePath, line, { encoding: 'utf-8', mode: 0o600 });
     } catch (err) {
       console.error('[TraceWriter] failed to append trace:', err);
     }
@@ -83,7 +97,7 @@ export class TraceWriter {
 
   private async ensureInit(): Promise<void> {
     if (this.initialized) return;
-    await fs.mkdir(this.tracesDir, { recursive: true });
+    await fs.mkdir(this.tracesDir, { recursive: true, mode: 0o700 });
     this.initialized = true;
   }
 }

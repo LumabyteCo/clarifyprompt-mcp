@@ -1,7 +1,12 @@
 // Path policy for tool inputs that name a local file or folder.
 //
-// stdio: the caller is the user's own MCP host, so tool-supplied paths are used
-// as given (unchanged behaviour).
+// Every transport: a file whose content ends up in memory or in a prompt (a
+// knowledge pack, a platform `instructions_file`) must be a Markdown or text
+// document, see resolveDocumentPath(). An agent talked into loading `.env` or a
+// private key gets an error instead.
+//
+// stdio: the caller is the user's own MCP host, so tool-supplied paths may point
+// at any folder.
 //
 // HTTP transports (streamable-http, a2a): the caller is a network client, so
 // paths it supplies (knowledge-pack files, platform `instructions_file`, and
@@ -132,6 +137,31 @@ export async function resolveAllowedPath(
   }
   if (!exists && !opts.allowMissing) {
     throw new Error(`${opts.what} '${p}' does not exist.`);
+  }
+  return real;
+}
+
+const DOCUMENT_EXTENSIONS = new Set([".md", ".markdown", ".txt"]);
+
+/**
+ * Check a tool-supplied path to a document that will be read into memory or a
+ * prompt, and return the path to read. Applies the folder policy above (skip it
+ * with `anyFolder` for paths from the operator's own config), then requires a Markdown or text extension on both the given name and the file it
+ * resolves to, so a symlink called `notes.md` can't stand in for `.env`.
+ */
+export async function resolveDocumentPath(
+  p: string,
+  opts: { what: string; extraRoots?: string[]; allowMissing?: boolean; anyFolder?: boolean },
+): Promise<string> {
+  const allowed = opts.anyFolder ? p : await resolveAllowedPath(p, opts);
+  const { real } = await realpathLoose(path.resolve(allowed));
+  for (const candidate of [p, real]) {
+    if (!DOCUMENT_EXTENSIONS.has(path.extname(candidate).toLowerCase())) {
+      throw new Error(
+        `${opts.what} '${p}' is not a Markdown or text file. ClarifyPrompt only reads ` +
+        `${[...DOCUMENT_EXTENSIONS].join(", ")} files here, because the content is sent to the model.`,
+      );
+    }
   }
   return real;
 }

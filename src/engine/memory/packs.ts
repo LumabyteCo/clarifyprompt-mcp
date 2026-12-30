@@ -20,8 +20,8 @@ import * as path from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { getMemoryStore } from './store.js';
-import { httpPolicyActive, resolveAllowedPath } from '../../security/policy.js';
-import { fetchPublicText } from '../../security/safeFetch.js';
+import { httpPolicyActive, resolveDocumentPath } from '../../security/policy.js';
+import { fetchPublicText, isNonMetadataAddress } from '../../security/safeFetch.js';
 import type { MemoryScope, Pack } from './types.js';
 
 export interface LoadPackOptions {
@@ -166,24 +166,39 @@ async function fetchPackSource(source: string, sourceType: LoadPackOptions['sour
     return { raw: source, resolvedType: 'inline' };
   }
   if (explicit === 'url' || (!explicit && /^https?:\/\//i.test(source))) {
-    // HTTP mode: the URL comes from a network caller, so only public addresses
-    // (redirects included) — no reaching services on the server's network.
-    if (httpPolicyActive()) {
-      return { raw: await fetchPublicText(source), resolvedType: 'url' };
-    }
-    const response = await fetch(source, { signal: AbortSignal.timeout(15_000) });
-    if (!response.ok) throw new Error(`HTTP ${response.status} fetching pack from ${source}`);
-    return { raw: await response.text(), resolvedType: 'url' };
+    return { raw: await fetchPackUrl(source), resolvedType: 'url' };
   }
-  // Default to local path (HTTP mode: must stay inside the allowed folders).
+  // Default to local path: Markdown or text only (HTTP mode: must also stay
+  // inside the allowed folders).
   const requested = path.isAbsolute(source) ? source : path.resolve(process.cwd(), source);
   const packsDir = bundledPacksDir();
-  const abs = await resolveAllowedPath(requested, {
+  const abs = await resolveDocumentPath(requested, {
     what: 'Knowledge pack path',
     extraRoots: packsDir ? [packsDir] : [],
   });
   const raw = await fs.readFile(abs, 'utf-8');
   return { raw, resolvedType: explicit === 'registry' ? 'registry' : 'local' };
+}
+
+/**
+ * Public addresses only (redirects included), so a pack URL can't reach services
+ * on this machine or its network. Over stdio the user can opt in to a private
+ * pack server; the setting is ignored when the caller is a network client.
+ */
+async function fetchPackUrl(source: string): Promise<string> {
+  if (httpPolicyActive()) return fetchPublicText(source);
+  if (process.env.CLARIFYPROMPT_ALLOW_PRIVATE_PACK_URLS === '1') {
+    return fetchPublicText(source, { isAllowedAddress: isNonMetadataAddress });
+  }
+  try {
+    return await fetchPublicText(source);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EADDRBLOCKED') throw err;
+    throw new Error(
+      `${(err as Error).message} To load packs from your own private server, the user can set ` +
+      `CLARIFYPROMPT_ALLOW_PRIVATE_PACK_URLS=1 in this server's environment.`,
+    );
+  }
 }
 
 function looksLikeInline(source: string): boolean {

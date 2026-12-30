@@ -1,7 +1,9 @@
 // Fetch a knowledge pack by URL without reaching private networks.
 //
-// Used in HTTP mode, where the URL comes from a network caller. Every hop,
-// redirects included, must resolve only to public addresses. The address check
+// Used on every transport. Every hop, redirects included, must resolve only to
+// public addresses. A stdio user can opt in to private ones (their own pack
+// server) with CLARIFYPROMPT_ALLOW_PRIVATE_PACK_URLS=1; link-local and cloud
+// metadata addresses stay blocked even then. The address check
 // runs inside the socket's DNS lookup, so DNS can't hand back a private address
 // after the check has passed. Responses are size-capped and time-limited.
 
@@ -63,11 +65,31 @@ export function isPublicAddress(address: string): boolean {
   return false;
 }
 
+// Link-local (cloud metadata lives at 169.254.169.254) plus the metadata
+// addresses some clouds put in other ranges (Alibaba, AWS over IPv6).
+const metadataV4 = new BlockList();
+metadataV4.addSubnet("169.254.0.0", 16, "ipv4");
+metadataV4.addAddress("100.100.100.200", "ipv4");
+const metadataV6 = new BlockList();
+metadataV6.addSubnet("fe80::", 10, "ipv6");
+metadataV6.addAddress("fd00:ec2::254", "ipv6");
+
+/** True for any IP literal except link-local and cloud metadata addresses. */
+export function isNonMetadataAddress(address: string): boolean {
+  const family = isIP(address);
+  if (family === 4) return !metadataV4.check(address, "ipv4");
+  if (family === 6) {
+    if (embedsV4.check(address, "ipv6")) return isNonMetadataAddress(embeddedIPv4(address));
+    return !metadataV6.check(address, "ipv6");
+  }
+  return false;
+}
+
 export interface SafeFetchOptions {
   timeoutMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
-  /** Override the address check (tests only). */
+  /** Which addresses may be contacted. Default: isPublicAddress. */
   isAllowedAddress?: (address: string) => boolean;
 }
 
@@ -128,7 +150,7 @@ async function readCapped(res: http.IncomingMessage, maxBytes: number, source: s
   return Buffer.concat(chunks).toString("utf8");
 }
 
-/** GET `source` as text, following up to `maxRedirects` redirects, public addresses only. */
+/** GET `source` as text, following up to `maxRedirects` redirects, allowed addresses only. */
 export async function fetchPublicText(source: string, opts: SafeFetchOptions = {}): Promise<string> {
   const timeoutMs = opts.timeoutMs ?? 15_000;
   const maxBytes = opts.maxBytes ?? 5 * 1024 * 1024;

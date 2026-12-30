@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Category } from './categories.js';
 import { getPaths } from './paths.js';
-import { resolveAllowedPath } from '../../security/policy.js';
+import { resolveDocumentPath } from '../../security/policy.js';
 
 export interface CustomPlatformEntry {
   id: string;
@@ -79,8 +79,8 @@ export class ConfigStore {
   }
 
   /**
-   * Check a tool-supplied `instructions_file` before it is saved. Over stdio any
-   * path is accepted (unchanged). In HTTP mode it must resolve inside the
+   * Check a tool-supplied `instructions_file` before it is saved. It must be a
+   * Markdown or text file. In HTTP mode it must also resolve inside the
    * instructions folder or CLARIFYPROMPT_ALLOWED_ROOTS (relative paths are taken
    * from the instructions folder, so `../` can't climb out). The file may not
    * exist yet. Throws on refusal.
@@ -89,7 +89,7 @@ export class ConfigStore {
     const filePath = path.isAbsolute(instructionsFile)
       ? instructionsFile
       : path.join(this.instructionsDir, instructionsFile);
-    await resolveAllowedPath(filePath, {
+    await resolveDocumentPath(filePath, {
       what: 'instructions_file',
       extraRoots: [this.instructionsDir],
       allowMissing: true,
@@ -104,8 +104,11 @@ export class ConfigStore {
         ? instructionsFile
         : path.join(this.instructionsDir, instructionsFile);
       try {
-        const content = await fs.readFile(filePath, 'utf-8');
-        parts.push(content);
+        // File type checked again on every read: the entry may predate the check,
+        // and the file may have become a symlink since. Folders are checked at
+        // registration only, so paths in the operator's own config keep working.
+        const readable = await resolveDocumentPath(filePath, { what: 'instructions_file', anyFolder: true });
+        parts.push(await fs.readFile(readable, 'utf-8'));
       } catch (err: unknown) {
         const e = err as NodeJS.ErrnoException;
         console.error(`[ConfigStore] Warning: Could not read instructions file ${filePath}: ${e.message}`);
