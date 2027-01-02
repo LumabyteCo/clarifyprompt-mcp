@@ -179,7 +179,7 @@ export async function fetchPublicText(source: string, opts: SafeFetchOptions = {
     }
     if (status < 200 || status >= 300) {
       res.resume();
-      throw new Error(`HTTP ${status} fetching pack from ${source}`);
+      throw Object.assign(new Error(`HTTP ${status} fetching pack from ${source}`), { status });
     }
     return readCapped(res, maxBytes, source);
   }

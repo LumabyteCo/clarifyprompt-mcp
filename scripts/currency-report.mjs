@@ -11,8 +11,10 @@
  * pack — a human reviews the report and changes facts + verifiedAt together.
  *
  * `--update-snapshots` captures new hashes for every successful fetch and
- * refuses to write if any source was unreachable: keeping an old hash while
- * claiming a fresh capture would be dishonest.
+ * refuses to write if any source was unreachable. A site that blocks automated
+ * visits would make that permanent, so it is skipped instead: its entry keeps
+ * the old hash and the old capture date. It doesn't fail the gate either; its
+ * `verifiedAt` still becomes review-due.
  *
  * Requires `npm run build` (imports dist so the report uses the same loader,
  * currency window, and packs as the server).
@@ -84,6 +86,7 @@ if (FETCH) {
 
 const changed = checks.filter((c) => c.status === 'changed');
 const unreachable = checks.filter((c) => c.status === 'unreachable');
+const blocked = checks.filter((c) => c.status === 'blocked');
 
 if (UPDATE) {
   if (unreachable.length) {
@@ -95,6 +98,7 @@ if (UPDATE) {
   const next = mergeSnapshots(snapshots, checks, new Date().toISOString());
   await fs.writeFile(snapshotsPath, `${JSON.stringify(next, null, 2)}\n`);
   console.log(`wrote ${path.relative(REPO_ROOT, snapshotsPath)} (${Object.keys(next).length} snapshots)`);
+  for (const c of blocked) console.log(`  NOT CAPTURED  ${c.category}/${c.id}  ${c.error}`);
 }
 
 const markdown = renderCurrencyReport({ inventory, checks });
@@ -105,9 +109,10 @@ await fs.writeFile(path.join(OUT_DIR, 'latest.json'), `${JSON.stringify({ invent
 
 console.log(`\n${inventory.totals.platforms} platforms · verified ${inventory.totals.verified} · review-due ${inventory.totals.reviewDue} · unverified ${inventory.totals.unverified}`);
 if (FETCH) {
-  console.log(`sources: ${checks.length} checked · changed ${changed.length} · unreachable ${unreachable.length}`);
+  console.log(`sources: ${checks.length} checked · changed ${changed.length} · unreachable ${unreachable.length} · blocked ${blocked.length}`);
   for (const c of changed) console.log(`  CHANGED  ${c.category}/${c.id}  ${c.url}`);
   for (const c of unreachable) console.log(`  UNREACHABLE  ${c.category}/${c.id}  ${c.error}`);
+  for (const c of blocked) console.log(`  WARNING  ${c.category}/${c.id} blocks automated visits, check it by hand  ${c.error}`);
 }
 console.log(`wrote ${path.relative(REPO_ROOT, reportPath)}`);
 console.log('report-only: no pack file was modified.');

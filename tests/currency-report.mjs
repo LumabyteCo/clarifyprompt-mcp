@@ -5,7 +5,7 @@
 // Locks the properties that make report-only automation safe:
 //   1. inventory classification matches the runtime currency policy
 //   2. source-change detection distinguishes unchanged / changed / new /
-//      unreachable, dedupes shared URLs, and never throws
+//      blocked / unreachable, dedupes shared URLs, and never throws
 //   3. a snapshot update skips failed fetches (no fake "fresh capture")
 //   4. the report renders every actionable section, including the policy
 //   5. the CLI writes reports OUTSIDE the packs and never modifies a pack file
@@ -136,6 +136,17 @@ sep('B2. URL checks classify without throwing');
   check(missing[0].status === 'unreachable', 'fetch failure → unreachable (no throw)');
   check(/offline/.test(missing[0].error), 'failure reason preserved');
 
+  const failing = (status) => checkVerificationUrls(
+    [{ category: 'x', id: 'y', label: 'Y', status: 'verified', reviewDue: false, sourceUrl: 'https://refuses.example' }],
+    {}, async () => { throw Object.assign(new Error(`HTTP ${status}`), { status }); },
+  );
+  for (const status of [401, 403, 429, 451]) {
+    check((await failing(status))[0].status === 'blocked', `HTTP ${status} → blocked`);
+  }
+  for (const status of [404, 410, 500, 503]) {
+    check((await failing(status))[0].status === 'unreachable', `HTTP ${status} → unreachable`);
+  }
+
   const brandNew = await checkVerificationUrls(
     [{ category: 'x', id: 'z', label: 'Z', status: 'verified', reviewDue: false, sourceUrl: 'https://new.example' }],
     {}, async () => '<p>new</p>',
@@ -152,6 +163,13 @@ sep('B3. snapshot merge never invents a capture');
   const next = mergeSnapshots({}, checks, '2026-12-13T00:00:00Z');
   check(next['a/ok']?.sha256 === 'aaa', 'successful check captured');
   check(next['a/down'] === undefined, 'unreachable check is not captured');
+
+  const kept = { 'a/wall': { url: 'https://c', sha256: 'old', capturedAt: '2026-01-01T00:00:00Z' } };
+  const merged = mergeSnapshots(kept, [
+    ...checks.slice(0, 1),
+    { category: 'a', id: 'wall', label: 'C', url: 'https://c', status: 'blocked', previousSha: 'old', error: 'HTTP 403' },
+  ], '2026-12-13T00:00:00Z');
+  check(JSON.stringify(merged['a/wall']) === JSON.stringify(kept['a/wall']), 'blocked source keeps its old hash and old date');
 }
 
 // --- C: report ---------------------------------------------------------------
@@ -161,9 +179,10 @@ sep('C1. report renders actionable sections and the policy');
   const inv = buildInventory(CATEGORIES, { now: NOW, reviewWindowDays: 180 });
   const checks = [
     { category: 'image', id: 'fresh', label: 'Fresh', url: 'https://docs.example.com/a', status: 'changed', previousSha: '111111111111', currentSha: '222222222222' },
+    { category: 'image', id: 'wall', label: 'Wall', url: 'https://docs.example.com/w', status: 'blocked', error: 'HTTP 403' },
   ];
   const md = renderCurrencyReport({ inventory: inv, checks });
-  for (const heading of ['## Review due', '## Source changed since last capture', '## Source unreachable', '## Unverified', '## No verification URL', '## Per category', '## Policy']) {
+  for (const heading of ['## Review due', '## Source changed since last capture', '## Source unreachable', '## Source blocks automated visits (1)', '## Unverified', '## No verification URL', '## Per category', '## Policy']) {
     check(md.includes(heading), `section present: ${heading}`);
   }
   check(md.includes('report-only'), 'states that it is report-only');
@@ -171,6 +190,7 @@ sep('C1. report renders actionable sections and the policy');
   check(md.includes('not** that the fact is wrong'), 'review-due semantics stated');
   check(md.includes('222222222222'), 'new hash shown');
   check(md.includes('image/fresh'), 'per-platform row shown');
+  check(/Source unreachable \(0\)/.test(md) && md.includes('image/wall'), 'blocked source is listed, not counted as unreachable');
 }
 
 // --- D: CLI — report-only + gate --------------------------------------------

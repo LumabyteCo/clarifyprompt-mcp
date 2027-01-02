@@ -4,6 +4,22 @@ All notable changes to **ClarifyPrompt MCP** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Platform facts re-checked against the vendors' docs (2027-01-02):**
+  - OpenAI image: GPT Image 2.6 is current. DALL-E 2 and 3 are shut down in the API. The id stays `dall-e`.
+  - Google Imagen: shut down in the Gemini API on 2026-08-17. `imagen` still works and now writes for Nano Banana, Google's named replacement.
+  - ElevenLabs: Eleven v4 is current, with audio tags and no SSML.
+  - Runway: Gen-4.5 clips are 2–10 seconds. Claims its docs don't support, such as motion brush and 4K output, are gone.
+  - Nano Banana 3: confirmed, no changes.
+- These five entries now link to the page that states the facts instead of a general docs page.
+
+### Fixed
+
+- **The weekly currency check can pass again.** A site that refuses automated visits, such as Midjourney's docs, failed every run and stopped `currency:snapshot` from saving anything. It is now a warning, and that entry keeps its old capture date. Pages that moved and sites that are down still fail the check.
+
 ## [1.22.0] — 2027-01-02
 
 **Memory stays where it belongs.** Forgotten facts are gone, and one project's or session's memory is never used in another.

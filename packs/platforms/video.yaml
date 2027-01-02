@@ -13,26 +13,27 @@ category:
 platforms:
   - id: runway
     label: Runway (Gen-4.5)
-    description: Gen-4.5 Turbo flagship — best prompt adherence, character References, Act-Two motion capture; multi-model platform that also hosts Kling, Veo, Seedance, Nano Banana Pro
-    verifiedAt: "2026-10-05"
-    source: runway.com
-    sourceUrl: https://docs.dev.runwayml.com/
+    description: Gen-4.5 text-to-video and image-to-video, Aleph 2.0 for editing existing video, Act-Two for motion capture; also hosts models from other labs (Kling, Veo, Seedance, Nano Banana)
+    verifiedAt: "2027-01-02"
+    source: docs.dev.runwayml.com
+    sourceUrl: https://docs.dev.runwayml.com/guides/models
     syntaxHints:
       - natural-language scene description (no flags)
-      - References — upload a character/object image for consistency across generations
-      - Act-Two — apply recorded human motion to a character reference
-      - camera controls (pan, tilt, zoom, orbit) and motion brush
-      - up to 4K; extend for longer clips
-      - editor-first workflow (timeline, keyframing)
+      - clips run 2–10 s, so plan one clear action
+      - camera movement in words (pan, tilt, zoom, orbit)
+      - an input image becomes the first frame
+      - Act-Two — motion capture applied to a character
+      - Aleph 2.0 — edits an existing video
 
     instructions: |
       Platform-Specific Guidance for RUNWAY (Gen-4.5):
-      - Describe the starting frame clearly; strongest prompt adherence in the category
-      - Use References — upload a character/object image for consistency across generations
-      - Act-Two: apply recorded human motion to a character reference
-      - Camera controls: pan, tilt, zoom, orbit; motion brush for area-specific movement
-      - Include extend functionality for longer clips; up to 4K output
-      - Editor-first workflow (timeline, keyframing) — describe shots, not edits
+      - Describe in detail what should appear: subject, action, setting, lighting, and look
+      - Clips run 2–10 seconds — one clear action or a short progression, not a multi-scene script
+      - Write camera movement in plain words (pan, tilt, zoom, orbit)
+      - Keep the prompt under 1,000 characters (the API limit for Gen-4.5)
+      - An input image is used as the first frame; the text should continue from it
+      - For changing an existing video, write an edit instruction (Aleph 2.0) rather than a new scene
+      - Duration, aspect ratio and output format are API settings — do not write them as parameters in the prompt
 
   - id: pika
     label: Pika (2.2)

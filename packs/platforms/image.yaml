@@ -52,27 +52,30 @@ platforms:
       - Format: "prompt text --ar 16:9 --v 8.2 --style raw"
 
   - id: dall-e
-    label: OpenAI image (GPT Image 2 / DALL-E 3)
-    description: Natural-language prompting; GPT Image 2 is OpenAI's current image model, DALL-E 3 still available in ChatGPT legacy
-    verifiedAt: "2026-10-05"
-    source: platform.openai.com
-    sourceUrl: https://platform.openai.com/docs/guides/image-generation
+    label: OpenAI image (GPT Image 2.6)
+    description: Natural-language prompting for GPT Image 2.6 (Sunburst for detail and precise edits, Flare for speed). DALL-E 2 and 3 are shut down in the API
+    verifiedAt: "2027-01-02"
+    source: developers.openai.com
+    sourceUrl: https://developers.openai.com/api/docs/guides/image-prompting
     syntaxHints:
       - natural language, full sentences (no flags)
-      - describe the whole scene conversationally
-      - specify lighting, camera, style explicitly
-      - state aspect ratio in words ("wide 16:9 landscape")
-      - reliable in-image text when quoted
+      - scene, subject, details, constraints — in that order for complex requests
+      - name materials, lighting, colors and the visual medium; say "photorealistic" when that is the goal
+      - state the aspect ratio in words ("wide 16:9 landscape")
+      - exact in-image text in quotes, with its position and typography
+      - edits — say "change only X" and list what must stay the same
 
     instructions: |
-      Platform-Specific Guidance for OPENAI IMAGE (GPT Image 2 / DALL-E 3):
-      - Use clear, natural language, full-sentence descriptions (no flags)
-      - Describe the scene conversationally — GPT Image 2 is instruction-following
-      - Be very specific about what you want to see
-      - Include art style, medium, lighting, camera, and mood
+      Platform-Specific Guidance for OPENAI IMAGE (GPT Image 2.6):
+      - Use clear, natural language, full-sentence descriptions (no flags or special syntax)
+      - Name the subject and the intended use (product photo, advertisement, diagram), then composition and placement
+      - Describe visible details: materials, lighting, colors, and the visual medium; ask for "photorealistic" explicitly when that is the goal
+      - For people, describe framing, gaze, and how they interact with objects
       - State aspect ratio in words ("wide 16:9 landscape composition")
-      - Quote any text that should appear in the image
-      - Avoid commands or flags — descriptive prose only
+      - Put any text that should appear in the image in quotes and describe its position and typography
+      - State exclusions plainly (e.g. no extra text, no watermark)
+      - For EDITING, say "change only X" and list the details to preserve
+      - Quality, size, complexity and transparent background are API settings — do not write them as parameters in the prompt
 
   - id: stable-diffusion
     label: Stable Diffusion
@@ -184,33 +187,32 @@ platforms:
       - Excels at photorealistic and artistic styles alike
 
   - id: imagen
-    label: Google Imagen (4 / 4 Ultra)
-    description: Google's current photorealistic image model (Imagen 4 line), via Gemini/Vertex
-    verifiedAt: "2026-10-05"
+    label: Google Imagen (retired, use Nano Banana)
+    description: Google shut Imagen down in the Gemini API on 2026-08-17 and names Nano Banana as the replacement. Kept so existing calls still work; prompts are written for Nano Banana
+    verifiedAt: "2027-01-02"
     source: ai.google.dev
-    sourceUrl: https://ai.google.dev/gemini-api/docs/image-generation
+    sourceUrl: https://ai.google.dev/gemini-api/docs/imagen
     syntaxHints:
-      - natural language
-      - photorealistic
-      - aspect ratios
-      - no parameters in the prompt — controls live in the API call
+      - retired — prefer platform nano-banana
+      - natural language, full sentences (no flags)
+      - photographic terminology for photorealistic results
+      - no parameters in the prompt — size and count live in the API call
 
     instructions: |
-      Platform-Specific Guidance for GOOGLE IMAGEN (4 / 4 Ultra):
-      - Use clear, natural language descriptions
-      - Excels at photorealistic output and fine details
-      - Specify the aspect ratio; controls (size, count) live in the API call, not the prompt
-      - Strong at text rendering in images
-      - Include lighting, composition, and atmosphere details
-      - Available via Gemini and Vertex AI
-      - Good for product photography and realistic scenes
+      Platform-Specific Guidance for GOOGLE IMAGEN (retired; write for its replacement, Nano Banana):
+      - Direct the whole scene in natural language — subject, setting, and mood in full sentences, not a pile of keywords
+      - Use photographic terminology (camera/lens, angle, depth of field) and explicit lighting for photorealistic results
+      - State an aspect ratio only when the requested use calls for one
+      - Add in-image text only when the user asked for it
+      - Size and count live in the API call, not the prompt
+      - Do not mention Imagen or its retirement in the prompt itself
 
   - id: nano-banana
     label: Nano Banana 3 (Gemini Nano Banana 3)
     description: Natural-language scene direction and editing; native alpha, layer decomposition, hard-mask edits; 1K default (up to 8K)
-    verifiedAt: "2026-12-21"
+    verifiedAt: "2027-01-02"
     source: ai.google.dev
-    sourceUrl: https://ai.google.dev/gemini-api/docs/image-generation
+    sourceUrl: https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3
     syntaxHints:
       - describe the whole scene in natural language (direct the scene, don't list keywords)
       - photographic terminology to control the look (camera/lens, angle, depth of field)

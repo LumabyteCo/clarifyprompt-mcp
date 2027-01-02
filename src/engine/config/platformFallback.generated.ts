@@ -213,19 +213,20 @@ export const GENERATED_PLATFORMS: Record<string, PlatformConfig[]> = {
     },
     {
       "id": "dall-e",
-      "label": "OpenAI image (GPT Image 2 / DALL-E 3)",
-      "description": "Natural-language prompting; GPT Image 2 is OpenAI's current image model, DALL-E 3 still available in ChatGPT legacy",
+      "label": "OpenAI image (GPT Image 2.6)",
+      "description": "Natural-language prompting for GPT Image 2.6 (Sunburst for detail and precise edits, Flare for speed). DALL-E 2 and 3 are shut down in the API",
       "syntaxHints": [
         "natural language, full sentences (no flags)",
-        "describe the whole scene conversationally",
-        "specify lighting, camera, style explicitly",
-        "state aspect ratio in words (\"wide 16:9 landscape\")",
-        "reliable in-image text when quoted"
+        "scene, subject, details, constraints — in that order for complex requests",
+        "name materials, lighting, colors and the visual medium; say \"photorealistic\" when that is the goal",
+        "state the aspect ratio in words (\"wide 16:9 landscape\")",
+        "exact in-image text in quotes, with its position and typography",
+        "edits — say \"change only X\" and list what must stay the same"
       ],
-      "verifiedAt": "2026-10-05",
-      "source": "platform.openai.com",
-      "sourceUrl": "https://platform.openai.com/docs/guides/image-generation",
-      "instructions": "Platform-Specific Guidance for OPENAI IMAGE (GPT Image 2 / DALL-E 3):\n- Use clear, natural language, full-sentence descriptions (no flags)\n- Describe the scene conversationally — GPT Image 2 is instruction-following\n- Be very specific about what you want to see\n- Include art style, medium, lighting, camera, and mood\n- State aspect ratio in words (\"wide 16:9 landscape composition\")\n- Quote any text that should appear in the image\n- Avoid commands or flags — descriptive prose only\n"
+      "verifiedAt": "2027-01-02",
+      "source": "developers.openai.com",
+      "sourceUrl": "https://developers.openai.com/api/docs/guides/image-prompting",
+      "instructions": "Platform-Specific Guidance for OPENAI IMAGE (GPT Image 2.6):\n- Use clear, natural language, full-sentence descriptions (no flags or special syntax)\n- Name the subject and the intended use (product photo, advertisement, diagram), then composition and placement\n- Describe visible details: materials, lighting, colors, and the visual medium; ask for \"photorealistic\" explicitly when that is the goal\n- For people, describe framing, gaze, and how they interact with objects\n- State aspect ratio in words (\"wide 16:9 landscape composition\")\n- Put any text that should appear in the image in quotes and describe its position and typography\n- State exclusions plainly (e.g. no extra text, no watermark)\n- For EDITING, say \"change only X\" and list the details to preserve\n- Quality, size, complexity and transparent background are API settings — do not write them as parameters in the prompt\n"
     },
     {
       "id": "stable-diffusion",
@@ -301,18 +302,18 @@ export const GENERATED_PLATFORMS: Record<string, PlatformConfig[]> = {
     },
     {
       "id": "imagen",
-      "label": "Google Imagen (4 / 4 Ultra)",
-      "description": "Google's current photorealistic image model (Imagen 4 line), via Gemini/Vertex",
+      "label": "Google Imagen (retired, use Nano Banana)",
+      "description": "Google shut Imagen down in the Gemini API on 2026-08-17 and names Nano Banana as the replacement. Kept so existing calls still work; prompts are written for Nano Banana",
       "syntaxHints": [
-        "natural language",
-        "photorealistic",
-        "aspect ratios",
-        "no parameters in the prompt — controls live in the API call"
+        "retired — prefer platform nano-banana",
+        "natural language, full sentences (no flags)",
+        "photographic terminology for photorealistic results",
+        "no parameters in the prompt — size and count live in the API call"
       ],
-      "verifiedAt": "2026-10-05",
+      "verifiedAt": "2027-01-02",
       "source": "ai.google.dev",
-      "sourceUrl": "https://ai.google.dev/gemini-api/docs/image-generation",
-      "instructions": "Platform-Specific Guidance for GOOGLE IMAGEN (4 / 4 Ultra):\n- Use clear, natural language descriptions\n- Excels at photorealistic output and fine details\n- Specify the aspect ratio; controls (size, count) live in the API call, not the prompt\n- Strong at text rendering in images\n- Include lighting, composition, and atmosphere details\n- Available via Gemini and Vertex AI\n- Good for product photography and realistic scenes\n"
+      "sourceUrl": "https://ai.google.dev/gemini-api/docs/imagen",
+      "instructions": "Platform-Specific Guidance for GOOGLE IMAGEN (retired; write for its replacement, Nano Banana):\n- Direct the whole scene in natural language — subject, setting, and mood in full sentences, not a pile of keywords\n- Use photographic terminology (camera/lens, angle, depth of field) and explicit lighting for photorealistic results\n- State an aspect ratio only when the requested use calls for one\n- Add in-image text only when the user asked for it\n- Size and count live in the API call, not the prompt\n- Do not mention Imagen or its retirement in the prompt itself\n"
     },
     {
       "id": "nano-banana",
@@ -328,9 +329,9 @@ export const GENERATED_PLATFORMS: Record<string, PlatformConfig[]> = {
         "1K default output; 2K/4K/8K via image_size",
         "state an aspect ratio (1:1, 16:9, 21:9, 1:4, 4:1, 1:8, 8:1, …) only when the composition needs one"
       ],
-      "verifiedAt": "2026-12-21",
+      "verifiedAt": "2027-01-02",
       "source": "ai.google.dev",
-      "sourceUrl": "https://ai.google.dev/gemini-api/docs/image-generation",
+      "sourceUrl": "https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3",
       "instructions": "Platform-Specific Guidance for NANO BANANA 3 (Gemini Nano Banana 3):\n- Direct the whole scene in natural language — describe subject, setting, and mood in full sentences, not a pile of keywords\n- Use professional photographic terminology to control the look (camera/lens, angle, depth of field)\n- Control lighting explicitly (e.g. \"three-point softbox setup\", \"soft golden-hour backlight\")\n- For EDITING an existing image, say what should CHANGE and what should STAY the same — it preserves subject/character identity across edits\n- Reference up to 14 images to keep a character consistent or place a product into a new scene\n- Reads text reliably inside the image; add text only when the user asked for it\n- Native alpha transparency, layer decomposition, object segmentation and hard-mask edits on Nano Banana 3\n- Output is 1K by default; 2K, 4K and 8K are available via the image_size API setting — do not write a resolution tier or pixel size into the prompt. With no input image, aspect ratio defaults to 1:1 unless one is stated\n- State an aspect ratio only when the requested use calls for one (e.g. a wide banner); otherwise leave framing to natural language\n- Do not invent brand names, slogans, on-screen text, or extra props unless the user asked for them\n- Earlier model ids `gemini-3.1-flash-image` and `gemini-2.5-flash-image` are superseded (the latter shuts down 2027-03-15)\n"
     },
     {
@@ -364,20 +365,21 @@ export const GENERATED_PLATFORMS: Record<string, PlatformConfig[]> = {
   "voice": [
     {
       "id": "elevenlabs",
-      "label": "ElevenLabs (v3)",
-      "description": "Eleven v3 — expressive TTS with audio tags and emotion control; voice cloning from 10s of audio; Flash/Turbo v2.5 for low latency",
+      "label": "ElevenLabs (v4)",
+      "description": "Eleven v4 — expressive TTS directed with inline audio tags, 90+ languages, multi-speaker dialogue, instant and professional voice cloning; v4 Turbo and Flash v2.5 for low latency",
       "syntaxHints": [
-        "audio tags in v3: [laughs], [whispers], [excited], [sad] — inline emotion/sound direction",
-        "voice settings: stability, similarity, style (v2 API); v3 uses tag-driven expressiveness",
-        "conversational v3 model for real-time agents",
-        "voice cloning — instant (seconds) or professional",
-        "32+ languages (v2 multilingual)",
-        "pronunciation control via respellings/phonetics"
+        "audio tags: [laughs], [whispers], [sighs], [excited], [sarcastic] — inline delivery and sound direction",
+        "ellipses for pauses, CAPITALS for emphasis, normal punctuation for rhythm",
+        "no SSML in v4 or v3",
+        "voice settings: stability and similarity (v4 has no style or speed setting)",
+        "pronunciation — IPA between forward slashes in v4",
+        "voice cloning — instant (short sample) or professional",
+        "90+ languages (v4), 70+ (v3), 29 (Multilingual v2)"
       ],
-      "verifiedAt": "2026-10-05",
+      "verifiedAt": "2027-01-02",
       "source": "elevenlabs.io",
-      "sourceUrl": "https://elevenlabs.io/docs",
-      "instructions": "Platform-Specific Guidance for ELEVENLABS (v3):\n- Specify voice selection or clone requirements\n- v3 audio tags: direct delivery inline — [laughs], [whispers], [excited], [sad], [pause]\n- v2 API voice settings: stability (0.0-1.0, lower = more variable), similarity, style\n- Conversational v3 model for real-time agents\n- Pronunciation control via respellings or phonetic hints\n- Good for cloned voices, expressive narration, and character work\n"
+      "sourceUrl": "https://elevenlabs.io/docs/overview/models",
+      "instructions": "Platform-Specific Guidance for ELEVENLABS (v4):\n- Write the exact words to be spoken; direct delivery inline with audio tags — [laughs], [whispers], [sighs], [excited], [sarcastic]\n- Make tags describe the voice clearly (e.g. [low, gravelly voice]) so they are not read as a sound effect\n- Match tags to the voice and use them sparingly\n- Control pauses with ellipses and text structure, emphasis with CAPITALS — v4 and v3 do not support SSML break tags\n- For dialogue, label each line by speaker (Speaker 1:, Speaker 2:)\n- For a hard name or term, v4 reads IPA written between forward slashes\n- Stability and similarity are voice settings, not prompt text; v4 has no style or speed setting\n"
     },
     {
       "id": "openai-tts",
@@ -460,19 +462,19 @@ export const GENERATED_PLATFORMS: Record<string, PlatformConfig[]> = {
     {
       "id": "runway",
       "label": "Runway (Gen-4.5)",
-      "description": "Gen-4.5 Turbo flagship — best prompt adherence, character References, Act-Two motion capture; multi-model platform that also hosts Kling, Veo, Seedance, Nano Banana Pro",
+      "description": "Gen-4.5 text-to-video and image-to-video, Aleph 2.0 for editing existing video, Act-Two for motion capture; also hosts models from other labs (Kling, Veo, Seedance, Nano Banana)",
       "syntaxHints": [
         "natural-language scene description (no flags)",
-        "References — upload a character/object image for consistency across generations",
-        "Act-Two — apply recorded human motion to a character reference",
-        "camera controls (pan, tilt, zoom, orbit) and motion brush",
-        "up to 4K; extend for longer clips",
-        "editor-first workflow (timeline, keyframing)"
+        "clips run 2–10 s, so plan one clear action",
+        "camera movement in words (pan, tilt, zoom, orbit)",
+        "an input image becomes the first frame",
+        "Act-Two — motion capture applied to a character",
+        "Aleph 2.0 — edits an existing video"
       ],
-      "verifiedAt": "2026-10-05",
-      "source": "runway.com",
-      "sourceUrl": "https://docs.dev.runwayml.com/",
-      "instructions": "Platform-Specific Guidance for RUNWAY (Gen-4.5):\n- Describe the starting frame clearly; strongest prompt adherence in the category\n- Use References — upload a character/object image for consistency across generations\n- Act-Two: apply recorded human motion to a character reference\n- Camera controls: pan, tilt, zoom, orbit; motion brush for area-specific movement\n- Include extend functionality for longer clips; up to 4K output\n- Editor-first workflow (timeline, keyframing) — describe shots, not edits\n"
+      "verifiedAt": "2027-01-02",
+      "source": "docs.dev.runwayml.com",
+      "sourceUrl": "https://docs.dev.runwayml.com/guides/models",
+      "instructions": "Platform-Specific Guidance for RUNWAY (Gen-4.5):\n- Describe in detail what should appear: subject, action, setting, lighting, and look\n- Clips run 2–10 seconds — one clear action or a short progression, not a multi-scene script\n- Write camera movement in plain words (pan, tilt, zoom, orbit)\n- Keep the prompt under 1,000 characters (the API limit for Gen-4.5)\n- An input image is used as the first frame; the text should continue from it\n- For changing an existing video, write an edit instruction (Aleph 2.0) rather than a new scene\n- Duration, aspect ratio and output format are API settings — do not write them as parameters in the prompt\n"
     },
     {
       "id": "pika",

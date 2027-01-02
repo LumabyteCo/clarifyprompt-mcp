@@ -338,7 +338,9 @@ sep('C3. key vendor facts live in the packs');
 {
   const get = (cat, id) => getPlatformById(cat, id)?.instructions ?? '';
   check(/--v 8\.2/.test(get('image', 'midjourney')), 'Midjourney pins V8.2 in the pack');
-  check(/IMAGEN \(4 \/ 4 Ultra\)/.test(get('image', 'imagen')), 'Imagen 4 naming lives in the pack');
+  check(/retired.*Nano Banana/.test(get('image', 'imagen')), 'Imagen guidance points to its replacement');
+  check(/GPT Image 2\.6/.test(get('image', 'dall-e')), 'OpenAI image names GPT Image 2.6');
+  check(/ELEVENLABS \(v4\)/.test(get('voice', 'elevenlabs')), 'ElevenLabs names v4');
   check(/Z\.ai, formerly Zhipu AI/.test(get('chat', 'glm')), 'Z.ai naming lives in the pack');
   check(/NANO BANANA/.test(get('image', 'nano-banana')), 'Nano Banana guidance lives in the pack');
   check(/HIGGSFIELD/.test(get('image', 'higgsfield')), 'Higgsfield image guidance lives in the pack');
@@ -359,6 +361,9 @@ sep('C4. no stale vendor facts in packs or strategies');
   }
   const stale = [
     [/\bIMAGEN 3\b/, 'Imagen 3'],
+    [/\bIMAGEN \(4/, 'Imagen 4 as a current model'],
+    [/DALL-E 3 still available/, 'DALL-E 3 as available'],
+    [/ELEVENLABS \(v3\)/, 'ElevenLabs v3 as current'],
     [/Zhipu AI, ChatGLM/, 'Zhipu AI, ChatGLM'],
     [/^\s*sora\s*:/m, 'sora platform entry'],
   ];

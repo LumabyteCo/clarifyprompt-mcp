@@ -10,27 +10,29 @@ category:
 
 platforms:
   - id: elevenlabs
-    label: ElevenLabs (v3)
-    description: Eleven v3 — expressive TTS with audio tags and emotion control; voice cloning from 10s of audio; Flash/Turbo v2.5 for low latency
-    verifiedAt: "2026-10-05"
+    label: ElevenLabs (v4)
+    description: Eleven v4 — expressive TTS directed with inline audio tags, 90+ languages, multi-speaker dialogue, instant and professional voice cloning; v4 Turbo and Flash v2.5 for low latency
+    verifiedAt: "2027-01-02"
     source: elevenlabs.io
-    sourceUrl: https://elevenlabs.io/docs
+    sourceUrl: https://elevenlabs.io/docs/overview/models
     syntaxHints:
-      - 'audio tags in v3: [laughs], [whispers], [excited], [sad] — inline emotion/sound direction'
-      - "voice settings: stability, similarity, style (v2 API); v3 uses tag-driven expressiveness"
-      - conversational v3 model for real-time agents
-      - voice cloning — instant (seconds) or professional
-      - 32+ languages (v2 multilingual)
-      - pronunciation control via respellings/phonetics
+      - 'audio tags: [laughs], [whispers], [sighs], [excited], [sarcastic] — inline delivery and sound direction'
+      - ellipses for pauses, CAPITALS for emphasis, normal punctuation for rhythm
+      - no SSML in v4 or v3
+      - "voice settings: stability and similarity (v4 has no style or speed setting)"
+      - pronunciation — IPA between forward slashes in v4
+      - voice cloning — instant (short sample) or professional
+      - 90+ languages (v4), 70+ (v3), 29 (Multilingual v2)
 
     instructions: |
-      Platform-Specific Guidance for ELEVENLABS (v3):
-      - Specify voice selection or clone requirements
-      - v3 audio tags: direct delivery inline — [laughs], [whispers], [excited], [sad], [pause]
-      - v2 API voice settings: stability (0.0-1.0, lower = more variable), similarity, style
-      - Conversational v3 model for real-time agents
-      - Pronunciation control via respellings or phonetic hints
-      - Good for cloned voices, expressive narration, and character work
+      Platform-Specific Guidance for ELEVENLABS (v4):
+      - Write the exact words to be spoken; direct delivery inline with audio tags — [laughs], [whispers], [sighs], [excited], [sarcastic]
+      - Make tags describe the voice clearly (e.g. [low, gravelly voice]) so they are not read as a sound effect
+      - Match tags to the voice and use them sparingly
+      - Control pauses with ellipses and text structure, emphasis with CAPITALS — v4 and v3 do not support SSML break tags
+      - For dialogue, label each line by speaker (Speaker 1:, Speaker 2:)
+      - For a hard name or term, v4 reads IPA written between forward slashes
+      - Stability and similarity are voice settings, not prompt text; v4 has no style or speed setting
 
   - id: openai-tts
     label: OpenAI TTS (gpt-4o-mini-tts)

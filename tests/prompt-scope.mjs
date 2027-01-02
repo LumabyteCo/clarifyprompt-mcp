@@ -295,7 +295,7 @@ sep('D4. platform packs carry current models + constraints (Nano Banana 3, Wan 3
   check(/image_size/.test(nb?.instructions ?? ''), 'Nano Banana 3 mentions image_size API setting');
   check(/do not write a resolution tier/i.test(nb?.instructions ?? ''), 'Nano Banana 3 says not to put resolution in prompt');
   check(/2027-03-15/.test(nb?.instructions ?? ''), 'Nano Banana 3 notes the old model shutdown');
-  check(nb?.verifiedAt === '2026-12-21', 'nano-banana verifiedAt updated');
+  check((nb?.verifiedAt ?? '') >= '2026-12-21', 'nano-banana was verified on or after the Nano Banana 3 review');
   check(/Wan 3\.0/.test(wan?.label ?? ''), 'wan label is Wan 3.0');
   check(/default duration is 5 s/i.test(wan?.instructions ?? ''), 'Wan 3.0 notes 5 s default');
   check(/Do not write durations, timestamps/i.test(wan?.instructions ?? ''), 'Wan 3.0 forbids invented timing/shot lists');

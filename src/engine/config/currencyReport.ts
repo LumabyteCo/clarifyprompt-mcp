@@ -12,6 +12,7 @@ import { platformCurrency, reviewDueDays, type CurrencyStatus } from './currency
  *   - unverified   — no date was ever recorded
  *   - no sourceUrl — nothing machine-checkable to watch
  *   - source-changed / source-unreachable — from the optional fetch pass
+ *   - source-blocked — the site refuses automated visits (a warning, not a failure)
  *
  * Change detection is deliberately shallow: it hashes normalized page text and
  * reports THAT the primary source moved. It never claims to know what changed
@@ -57,7 +58,10 @@ export interface VerificationSnapshot {
 
 export type SnapshotMap = Record<string, VerificationSnapshot>;
 
-export type UrlCheckStatus = 'unchanged' | 'changed' | 'new' | 'unreachable';
+export type UrlCheckStatus = 'unchanged' | 'changed' | 'new' | 'blocked' | 'unreachable';
+
+/** Answers that mean "not for automated visitors", as opposed to a page that moved or a site that is down. */
+const REFUSED_STATUSES = new Set([401, 403, 429, 451]);
 
 export interface UrlCheck {
   category: string;
@@ -155,14 +159,15 @@ export function snapshotKey(item: Pick<CurrencyItem, 'category' | 'id'>): string
 
 /**
  * Fetch each distinct verification URL once and classify it against the stored
- * snapshots. Never throws: a failed fetch becomes `unreachable`.
+ * snapshots. Never throws: a failed fetch becomes `unreachable`, or `blocked`
+ * when the site refuses automated visits.
  */
 export async function checkVerificationUrls(
   items: CurrencyItem[],
   snapshots: SnapshotMap,
   fetchText: (url: string) => Promise<string>,
 ): Promise<UrlCheck[]> {
-  const results = new Map<string, { sha?: string; error?: string }>();
+  const results = new Map<string, { sha?: string; error?: string; blocked?: boolean }>();
 
   for (const item of items) {
     if (!item.sourceUrl) continue;
@@ -171,7 +176,8 @@ export async function checkVerificationUrls(
         const body = await fetchText(item.sourceUrl);
         results.set(item.sourceUrl, { sha: hashText(body) });
       } catch (err) {
-        results.set(item.sourceUrl, { error: (err as Error).message });
+        const { message, status } = err as Error & { status?: number };
+        results.set(item.sourceUrl, { error: message, blocked: status !== undefined && REFUSED_STATUSES.has(status) });
       }
     }
   }
@@ -184,7 +190,7 @@ export async function checkVerificationUrls(
     const base = { category: item.category, id: item.id, label: item.label, url: item.sourceUrl };
 
     if (fetched.error !== undefined) {
-      checks.push({ ...base, status: 'unreachable', ...(previous ? { previousSha: previous } : {}), error: fetched.error });
+      checks.push({ ...base, status: fetched.blocked ? 'blocked' : 'unreachable', ...(previous ? { previousSha: previous } : {}), error: fetched.error });
     } else if (!previous) {
       checks.push({ ...base, status: 'new', currentSha: fetched.sha });
     } else if (previous === fetched.sha) {
@@ -198,9 +204,9 @@ export async function checkVerificationUrls(
 }
 
 /**
- * Build the next snapshot map from successful checks. Callers must refuse to
- * write when any check is `unreachable` — silently keeping an old hash while
- * claiming a fresh capture is worse than no update.
+ * Build the next snapshot map from successful checks. An entry that could not be
+ * read keeps its old hash and its old `capturedAt`, so it never looks fresh.
+ * Callers must refuse to write when any check is `unreachable`.
  */
 export function mergeSnapshots(snapshots: SnapshotMap, checks: UrlCheck[], capturedAt: string): SnapshotMap {
   const next: SnapshotMap = { ...snapshots };
@@ -235,6 +241,7 @@ export function renderCurrencyReport(inputs: ReportInputs): string {
   const stamp = inputs.generatedAt ?? inventory.generatedAt;
   const changed = checks.filter((c) => c.status === 'changed');
   const unreachable = checks.filter((c) => c.status === 'unreachable');
+  const blocked = checks.filter((c) => c.status === 'blocked');
   const fresh = checks.filter((c) => c.status === 'new');
 
   return `# Currency review — ${stamp.slice(0, 10)}
@@ -265,7 +272,13 @@ ${changed.length
 
 ${unreachable.length
   ? table(['Platform', 'URL', 'Error'], unreachable.map((c) => [`${c.category}/${c.id}`, c.url, (c.error ?? '').slice(0, 120)]))
-  : '_All configured sources responded._'}
+  : '_None._'}
+
+## Source blocks automated visits (${blocked.length})
+
+${blocked.length
+  ? `A warning, not a failure: changes here can't be detected, so these rely on the review window. Open the page in a browser to check it.\n\n${table(['Platform', 'URL', 'Error'], blocked.map((c) => [`${c.category}/${c.id}`, c.url, (c.error ?? '').slice(0, 120)]))}`
+  : '_None._'}
 
 ## New snapshots (${fresh.length})
 

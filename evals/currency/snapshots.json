@@ -2,17 +2,17 @@
   "chat/glm": {
     "url": "https://docs.z.ai/",
     "sha256": "387c0f8bdb4cd4f2b17f7b729a5b70a6bb41251552e0303fe6844a32d1fa8541",
-    "capturedAt": "2026-12-13T11:38:13.087Z"
+    "capturedAt": "2027-01-02T19:25:37.350Z"
   },
   "image/dall-e": {
-    "url": "https://platform.openai.com/docs/guides/image-generation",
-    "sha256": "fb0ebd032b8a9d6027261465a0a9060bda04ae031425b5ca42fb4df1d5f861a0",
-    "capturedAt": "2026-12-13T11:38:13.087Z"
+    "url": "https://developers.openai.com/api/docs/guides/image-prompting",
+    "sha256": "358a8d355f8be616dd18e9df9fc03bbdd3f8b1c8eda9113d703f42557ee32f38",
+    "capturedAt": "2027-01-02T19:25:37.350Z"
   },
   "image/imagen": {
-    "url": "https://ai.google.dev/gemini-api/docs/image-generation",
-    "sha256": "0087838a62b90a460f65a1b91adb57d4e49167e21e2b4c624fbd07edf00bdb00",
-    "capturedAt": "2026-12-13T11:38:13.087Z"
+    "url": "https://ai.google.dev/gemini-api/docs/imagen",
+    "sha256": "374cd7e610b03fedd12c16362b6d14087e53883a783b2c7f69ea60ac0d8268fd",
+    "capturedAt": "2027-01-02T19:25:37.350Z"
   },
   "image/midjourney": {
     "url": "https://docs.midjourney.com/",
@@ -20,18 +20,23 @@
     "capturedAt": "2026-12-13T11:38:13.087Z"
   },
   "image/nano-banana": {
-    "url": "https://ai.google.dev/gemini-api/docs/image-generation",
-    "sha256": "0087838a62b90a460f65a1b91adb57d4e49167e21e2b4c624fbd07edf00bdb00",
-    "capturedAt": "2026-12-13T11:38:13.087Z"
+    "url": "https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3",
+    "sha256": "5f3c512644b734c04b5592213df6f74b00222d3d173901611efdda4799716707",
+    "capturedAt": "2027-01-02T19:25:37.350Z"
   },
   "video/runway": {
-    "url": "https://docs.dev.runwayml.com/",
-    "sha256": "e7ae2d103b8f9196f6a4fdb79b4421ed0d48dd062151439910fe37f6ab31af0e",
-    "capturedAt": "2026-12-13T11:38:13.087Z"
+    "url": "https://docs.dev.runwayml.com/guides/models",
+    "sha256": "982ff6538787e5813ca794bd093a603db4386f3f3f5be247fadd6b1261658d97",
+    "capturedAt": "2027-01-02T19:25:37.350Z"
   },
   "voice/elevenlabs": {
-    "url": "https://elevenlabs.io/docs",
-    "sha256": "3a8fb373e4a1450cbc8c998133b07ef932d099d4b0139a7045fb0eaef81fb96f",
-    "capturedAt": "2026-12-13T11:38:13.087Z"
+    "url": "https://elevenlabs.io/docs/overview/models",
+    "sha256": "2d20ab038af724e4fee3d831e5b3bad67f3e22d4301b40e546a1928c9759887f",
+    "capturedAt": "2027-01-02T19:25:37.350Z"
+  },
+  "video/wan": {
+    "url": "https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference",
+    "sha256": "c6daebead872371ebb97590eca12736bd1a7c69bc6a6bacf170831186dcccade",
+    "capturedAt": "2027-01-02T19:25:37.350Z"
   }
 }

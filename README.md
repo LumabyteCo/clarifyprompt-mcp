@@ -905,12 +905,12 @@ In hosts that support the `io.modelcontextprotocol/ui` extension — Claude Desk
 
 | Category | Platforms | Default |
 |----------|-----------|---------|
-| **Image** (12) | Midjourney (V8.x), OpenAI image (GPT Image 2/DALL-E 3), Stable Diffusion, Flux (2), Ideogram, Leonardo AI, Adobe Firefly, Grok Aurora, Google Imagen (4), Nano Banana 3 (Gemini Nano Banana 3), Recraft, **Higgsfield** | Midjourney |
+| **Image** (12) | Midjourney (V8.x), OpenAI image (GPT Image 2.6), Stable Diffusion, Flux (2), Ideogram, Leonardo AI, Adobe Firefly, Grok Aurora, Google Imagen (retired, use Nano Banana), Nano Banana 3 (Gemini Nano Banana 3), Recraft, **Higgsfield** | Midjourney |
 | **Video** (12) | Runway (Gen-4.5), Pika (2.2), Kling (3.0/Omni), Luma (Ray 2), Minimax/Hailuo (2.3), Google Veo (3.1), Seedance (2.0/2.5), Wan 3.0 (Video), HeyGen, Synthesia, CogVideoX, **Higgsfield** | Runway |
 | **Chat** (9) | Claude, ChatGPT, Gemini, Llama, DeepSeek, Qwen, Kimi, GLM, Minimax | Claude |
 | **Code** (9) | Claude, ChatGPT, Cursor, GitHub Copilot, Windsurf, DeepSeek Coder, Qwen Coder, Codestral, Gemini | Claude |
 | **Document** (8) | Claude, ChatGPT, Gemini, Jasper, Copy.ai, Notion AI, Grammarly, Writesonic | Claude |
-| **Voice** (7) | ElevenLabs (v3), OpenAI TTS (gpt-4o-mini-tts), Fish Audio, Sesame, Google TTS, PlayHT, Kokoro | ElevenLabs |
+| **Voice** (7) | ElevenLabs (v4), OpenAI TTS (gpt-4o-mini-tts), Fish Audio, Sesame, Google TTS, PlayHT, Kokoro | ElevenLabs |
 | **Music** (6) | Suno (v6), Udio, ElevenLabs Music (v2.5), Google Lyria (3.5), Stable Audio, MusicGen | Suno |
 
 There is deliberately **no 3D category**. A 2026-12 pilot prototyped one and benchmarked it against `image + task: 3d-asset`; the category lifted compiled-prompt quality by less than the pre-registered threshold, so it was removed and the **`3d-asset` task profile** kept (usable from `image`, `chat`, and `code`). The pilot, its rubric, and the negative result are in [`evals/3d-pilot/DECISION.md`](./evals/3d-pilot/DECISION.md) and the [CHANGELOG](./CHANGELOG.md).
@@ -1422,7 +1422,7 @@ Built-in platform entries carry `verifiedAt` + `source`, and optionally a fetcha
 ```bash
 npm run currency:report     # inventory, no network
 npm run currency:check      # fetch watched sources, fail if review items exist
-npm run currency:snapshot   # re-capture hashes (refuses if any source is down)
+npm run currency:snapshot   # re-capture hashes (refuses if any source is unreachable)
 ```
 
 Policy and loop: [`evals/currency/README.md`](./evals/currency/README.md).
