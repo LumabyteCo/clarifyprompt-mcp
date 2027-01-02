@@ -20,6 +20,8 @@ A **context-aware MCP prompt compiler** that turns a rough, low-signal request i
 
 Send a prompt from Claude Desktop, Cursor, Claude Code, or any MCP host. ClarifyPrompt reads your workspace rules, active file, git state and memory, resolves what you're actually trying to do, and compiles the prompt with the right structure, verified platform guidance when available, and explicit acceptance checks. It can attack the premise before drafting, demand observable success criteria, flag a same-family judge, and warn when context is crowding out the signal.
 
+> **New in 1.22.0: memory stays where it belongs.** A forgotten fact is no longer found or sent to your model, and facts and packs saved for one project or session are never used in another. Plain `project` and `session` scopes now work as documented. Packs and facts saved with those two words before this release need saving again; see [What's new in 1.22.0](#whats-new-in-1220).
+>
 > **New in 1.21.0: tighter limits on what a tool call can load.** Knowledge packs and `instructions_file` must be `.md`, `.markdown` or `.txt`, so an assistant can't be talked into loading `.env` or a private key. Pack URLs must be public, over stdio too. If you load packs from `localhost` or a private network, set `CLARIFYPROMPT_ALLOW_PRIVATE_PACK_URLS=1`.
 >
 > **New in 1.20.0: a shorter tool list, and summaries that stay prose.** Nine read-only lookup tools are now three (25 → 19); the old names still work. A plain summary request is no longer compiled as data extraction. On local Ollama models that allow it, ClarifyPrompt's own classify and write calls now run with thinking off; set `LLM_REASONING_EFFORT` to turn it back on.
@@ -129,6 +131,22 @@ Nothing in that one-line prompt mentioned the `CLARIFYPROMPT_HTTP_*` naming conv
 **3 — It can run the whole pipeline.** clarify → ground/optimize → critique → revise, in one `compose_prompt` call — see **Previously in 1.4.0 — the composable pipeline** below.
 
 > <a name="provenance"></a>**Provenance.** Image outputs captured via `glm-5.2:cloud`, the grounded code output via `qwen3-coder:480b-cloud` — both [Ollama](https://ollama.com) cloud models served over Ollama's OpenAI-compatible endpoint (`LLM_API_URL=http://localhost:11434/v1`), run through `optimize_prompt` against this repo on 2026-06-22 (the Nano Banana capture added 2026-07-03, same `glm-5.2:cloud` model). ClarifyPrompt is model-agnostic (any OpenAI-compatible API, local or hosted); outputs are model-dependent — yours will differ in wording, not in structure.
+
+## What's new in 1.22.0
+
+**Forgotten means gone.** `memory_forget` hid a fact from listings, but search still found it and it was still sent to your model. Now it is neither, including facts you forgot before this release. Unloading or reloading a pack clears its old search entries too.
+
+**Projects and sessions are kept apart.** Facts and packs saved for one project could be used in any other. Each request now uses `user` memory plus the current project and session, and nothing else. `memory_search` shows the same view; pass `scope` to look somewhere else.
+
+**Plain `project` and `session` work.** `project` means the git repository you are in, or the folder when there is none, so two projects that share a package name stay apart. `session` means the current connection. If your MCP client starts the server outside your project, pass the new `cwd` option. Details: [Scopes](#scopes).
+
+**Embedding problems are reported.** If your embedding model doesn't match `EMBED_DIMENSION`, or its endpoint is down, loading and remembering now tell you what to fix instead of claiming success.
+
+**Upgrading:**
+
+- Packs and facts saved with plain `project` or `session` don't say which one they belong to, so they are no longer used. Load or save them again.
+- Memory saved as `project:<name>` is used when `<name>` is the project's `package.json` name, or its folder name without one.
+- Facts learned through `save_outcome` stay in their session. Use `memory_remember` for anything that should last.
 
 ## What's new in 1.21.0
 
@@ -641,7 +659,7 @@ Four core operations as first-class MCP tools that compose. Use any tool standal
 
 > Carried over from 1.3: persistent memory + knowledge packs + reflective learning. The curator continues to score and fit grounding sources into the target model's remaining window. `explain_last_curation` still gives you a per-call breakdown of selected vs. rejected candidates with reasons.
 
-## What's in the box (cumulative through 1.21.0)
+## What's in the box (cumulative through 1.22.0)
 
 - **Context Engine** — auto-gathers workspace rules (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.clinerules`, `clarify.md`), detects frameworks and languages from `package.json` and sibling manifests, tracks an active file excerpt, and maintains a per-session ring buffer of recent optimizations **and their outcomes**.
 - **Unified `PromptAnalyzer`** — one LLM call produces `{ category, intent, recommendedMode, confidence }` together. 10 intents: `production-code`, `brand-voice`, `stakeholder-comm`, `data-extract`, `creative-media`, `technical-spec`, `analysis`, `quick-draft`, `exploration`, `unknown`. Intent beats surface keywords on ambiguity.

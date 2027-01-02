@@ -30,7 +30,7 @@ import { CATEGORY_ENUM, LOOSE, ok, fail, type Payload } from "./tools/shared.js"
 import { hideFromToolList } from "./tools/hideFromToolList.js";
 import { DEPRECATED_TOOL_NAMES, registerLookupTools } from "./tools/lookups.js";
 
-const VERSION = "1.21.0";
+const VERSION = "1.22.0";
 
 // MCP Apps (extension io.modelcontextprotocol/ui): compose_prompt renders an
 // interactive result panel in hosts that support it (Claude Desktop, ChatGPT,

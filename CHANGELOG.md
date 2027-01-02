@@ -4,7 +4,9 @@ All notable changes to **ClarifyPrompt MCP** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.22.0] — 2027-01-02
+
+**Memory stays where it belongs.** Forgotten facts are gone, and one project's or session's memory is never used in another.
 
 ### Fixed
 
