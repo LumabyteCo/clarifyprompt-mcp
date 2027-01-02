@@ -36,6 +36,8 @@ export interface GroundInputs {
   fileLanguage?: string;
   fileExcerpt?: string;
   sessionId?: string;
+  /** The client connection, for memories saved with scope `session`. */
+  connectionId?: string;
   userLocale?: string;
   userPinnedInstructions?: string;
   enrichContext?: boolean;
@@ -114,6 +116,7 @@ export async function groundPrompt(inputs: GroundInputs): Promise<GroundResult> 
     fileLanguage: inputs.fileLanguage,
     fileExcerpt: inputs.fileExcerpt,
     sessionId: inputs.sessionId,
+    connectionId: inputs.connectionId,
     userLocale: inputs.userLocale,
     userPinnedInstructions: inputs.userPinnedInstructions,
     enrichContext: inputs.enrichContext,

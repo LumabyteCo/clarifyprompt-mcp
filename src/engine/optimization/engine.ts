@@ -12,6 +12,7 @@ import { getTraceWriter } from '../trace/writer.js';
 import { summarizeBundleForTrace } from '../trace/types.js';
 import { reconcileMode, getPromptShape, buildGroundingContext } from './groundingContext.js';
 import { getMemoryStore } from '../memory/store.js';
+import { visibleScopes, type ScopeContext } from '../memory/scopes.js';
 import type { MemoryMatch } from '../memory/types.js';
 import { getTaskProfile, type TaskProfileId } from './tasks.js';
 import { contextPressureWarning, type PromptWarning } from '../warnings.js';
@@ -37,6 +38,8 @@ export interface OptimizeRequest {
   stretch?: boolean;
   enrichContext?: boolean;
   sessionId?: string;
+  /** The client connection, for memories saved with scope `session`. */
+  connectionId?: string;
   filePath?: string;
   fileLanguage?: string;
   fileExcerpt?: string;
@@ -142,7 +145,7 @@ export class OptimizationEngine {
     // similarity. The curator will score these against the token budget.
     const memoryMatches = await this.retrieveFromMemory({
       prompt: request.prompt,
-      scope: `project:${bundle.project.packageName || 'default'}`,
+      scope: { cwd: request.cwd, sessionId, connectionId: request.connectionId },
     });
 
     // Session in-memory ring buffer (still used for same-session fast path).
@@ -371,16 +374,18 @@ export class OptimizationEngine {
 
   /**
    * Dual semantic retrieval: vector search over facts + past optimizations
-   * + pack chunks. Swallows errors so a memory outage never breaks optimize.
+   * + pack chunks that belong to this user, project or session. Swallows errors
+   * so a memory outage never breaks optimize.
    */
-  private async retrieveFromMemory(args: { prompt: string; scope: string }): Promise<MemoryMatch[]> {
+  private async retrieveFromMemory(args: { prompt: string; scope: ScopeContext }): Promise<MemoryMatch[]> {
     try {
       const store = getMemoryStore();
       if (!store.isHealthy() || !store.hasVectors()) return [];
 
+      const scopes = await visibleScopes(args.scope);
       const [facts, packChunks] = await Promise.all([
-        store.searchByVector('fact', args.prompt, 3),
-        store.searchByVector('pack_chunk', args.prompt, 3),
+        store.searchByVector('fact', args.prompt, scopes, 3),
+        store.searchByVector('pack_chunk', args.prompt, scopes, 3),
       ]);
       // Merge + dedupe by sourceId+kind, ordered by similarity.
       const all = [...facts, ...packChunks].sort((a, b) => b.similarity - a.similarity);

@@ -19,6 +19,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { writeScope } from './scopes.js';
 import { getMemoryStore } from './store.js';
 import { httpPolicyActive, resolveDocumentPath } from '../../security/policy.js';
 import { fetchPublicText, isNonMetadataAddress } from '../../security/safeFetch.js';
@@ -30,6 +31,8 @@ export interface LoadPackOptions {
   scope?: MemoryScope;
   name?: string;              // override pack name (else from frontmatter)
   version?: string;           // override pack version (else from frontmatter)
+  cwd?: string;               // project folder, for scope `project`
+  connectionId?: string;      // client connection, for scope `session`
 }
 
 export interface LoadPackResult {
@@ -37,6 +40,10 @@ export interface LoadPackResult {
   chunks: number;
   embedded: number;
   skipped: number;
+  /** Why chunks were not embedded (first failure). Set only when `skipped` > 0. */
+  embedError?: string;
+  /** Set when the pack's scope isn't the project being worked in. */
+  scopeNote?: string;
 }
 
 export interface PackFrontmatter {
@@ -215,7 +222,7 @@ export async function loadKnowledgePack(opts: LoadPackOptions): Promise<LoadPack
   const parsed = parsePackSource(raw);
   const name = opts.name ?? parsed.frontmatter.name ?? inferName(opts.source);
   const version = opts.version ?? parsed.frontmatter.version ?? '0.0.0';
-  const scope = opts.scope ?? parsed.frontmatter.scope ?? 'user';
+  const { scope, note: scopeNote } = await writeScope(opts.scope ?? parsed.frontmatter.scope ?? 'user', opts);
 
   const existing = store.listPacks(scope).find(p => p.name === name);
   if (existing) {
@@ -242,6 +249,7 @@ export async function loadKnowledgePack(opts: LoadPackOptions): Promise<LoadPack
   const chunks = chunkPackBody(parsed.body);
   let embedded = 0;
   let skipped = 0;
+  let embedError: string | undefined;
   for (const [i, c] of chunks.entries()) {
     const chunkId = store.insertPackChunk({
       packId,
@@ -253,16 +261,18 @@ export async function loadKnowledgePack(opts: LoadPackOptions): Promise<LoadPack
       try {
         await store.embedAndStore('pack_chunk', chunkId, `${c.heading ?? ''}\n${c.content}`);
         embedded++;
-      } catch {
+      } catch (err) {
         skipped++;
+        embedError ??= (err as Error).message;
       }
     } else {
       skipped++;
+      embedError ??= 'vector search is unavailable (sqlite-vec not loaded)';
     }
   }
 
   const pack = store.listPacks(scope).find(p => p.id === packId)!;
-  return { pack, chunks: chunks.length, embedded, skipped };
+  return { pack, chunks: chunks.length, embedded, skipped, embedError, scopeNote };
 }
 
 function inferName(source: string): string {

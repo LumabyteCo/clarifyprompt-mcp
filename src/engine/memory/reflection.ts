@@ -74,6 +74,7 @@ export async function reflectOnOutcome(args: {
       });
 
       let stored = 0;
+      let embedError: string | undefined;
       for (const f of facts) {
         if (!f.subject || !f.predicate || !f.object) continue;
         const factId = store.insertFact({
@@ -86,7 +87,12 @@ export async function reflectOnOutcome(args: {
         });
         if (store.hasVectors()) {
           const text = `${f.subject} ${f.predicate} ${f.object}`;
-          await store.embedAndStore('fact', factId, text);
+          // The fact is saved either way; one failed embedding must not drop the rest.
+          try {
+            await store.embedAndStore('fact', factId, text);
+          } catch (err) {
+            embedError ??= (err as Error).message;
+          }
         }
         stored++;
       }
@@ -97,6 +103,7 @@ export async function reflectOnOutcome(args: {
         factsExtracted: stored,
         factsInvalidated: 0,
         source: 'llm',
+        ...(embedError ? { notes: `facts saved, but not searchable: ${embedError}` } : {}),
       };
     } catch (err) {
       return {

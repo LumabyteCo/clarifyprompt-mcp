@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { randomUUID } from "node:crypto";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
@@ -15,6 +16,7 @@ import { getSessionStore } from "./engine/context/sessionSignals.js";
 import { getTraceWriter } from "./engine/trace/writer.js";
 import { getMemoryStore } from "./engine/memory/store.js";
 import { reflectOnOutcome } from "./engine/memory/reflection.js";
+import { readScopes, writeScope } from "./engine/memory/scopes.js";
 import { loadKnowledgePack } from "./engine/memory/packs.js";
 import { clarifyPrompt } from "./engine/clarification/clarify.js";
 import { buildElicitationForm, applyElicitedAnswers } from "./engine/clarification/elicit.js";
@@ -203,6 +205,8 @@ export function createServer(): McpServer {
     name: "clarifyprompt",
     version: VERSION,
   });
+  // One server per connection, so this identifies the connection in memory scopes.
+  const connectionId = `connection-${randomUUID()}`;
   // Before the first registerTool(): see tools/hideFromToolList.ts.
   hideFromToolList(server, DEPRECATED_TOOL_NAMES);
 
@@ -248,6 +252,7 @@ server.registerTool(
       stretch: args.stretch,
       enrichContext: args.enrich_context,
       sessionId: args.session_id,
+      connectionId,
       filePath: args.file_path,
       fileLanguage: args.file_language,
       fileExcerpt: args.file_excerpt,
@@ -261,7 +266,7 @@ server.registerTool(
   }
 );
 
-registerLookupTools(server);
+registerLookupTools(server, connectionId);
 
 // --- Custom Platform Management ---
 
@@ -541,36 +546,52 @@ server.registerTool(
       subject: z.string().describe("Who/what the fact is about. Examples: 'user', 'project', 'this codebase', a person's name."),
       predicate: z.string().describe("Short verb phrase. Examples: 'prefers', 'uses', 'avoids', 'requires', 'is'."),
       object: z.string().describe("The concrete value. Example: 'TypeScript with strict mode'."),
-      scope: z.string().optional().default('user').describe("Memory scope. Default 'user' (cross-session, cross-project). Use 'project:<name>' for project-local memory, 'session:<id>' for ephemeral session-only memory."),
+      scope: z.string().optional().default('user').describe("Who sees it: 'user' (everywhere, default), 'project' (only in the current project), 'session' (only this connection), or a named 'project:<name>' / 'session:<id>'."),
+      cwd: z.string().optional().describe("Project folder, for scope 'project'. Defaults to server cwd."),
       confidence: z.number().min(0).max(1).optional().default(1.0).describe("0-1 confidence. Default 1.0 for explicit user remember. Reflection-extracted facts use 0.6-0.8."),
     },
   },
-  async ({ subject, predicate, object, scope, confidence }) => {
+  async ({ subject, predicate, object, scope: askedScope, cwd, confidence }) => {
     const store = getMemoryStore();
     if (!store.isHealthy()) {
       return fail({ error: 'memory store not healthy' });
     }
+    let scope: string;
+    let scopeNote: string | undefined;
+    try {
+      ({ scope, note: scopeNote } = await writeScope(askedScope ?? 'user', { cwd, connectionId }));
+    } catch (err) {
+      return fail({ error: (err as Error).message });
+    }
     const factId = store.insertFact({
-      scope: scope ?? 'user',
+      scope,
       subjectText: subject,
       predicate,
       objectText: object,
       confidence: confidence ?? 1.0,
       source: 'user:explicit',
     });
-    // Embed for future semantic retrieval. Non-fatal if embeddings unavailable.
+    // Embed for future semantic retrieval. Non-fatal: the fact is saved either
+    // way, but the caller is told when it can't be found by meaning.
+    let embedError = store.hasVectors() ? undefined : 'vector search is unavailable (sqlite-vec not loaded)';
     if (store.hasVectors()) {
       try {
         await store.embedAndStore('fact', factId, `${subject} ${predicate} ${object}`);
-      } catch { /* embeddings can fail without breaking the remember */ }
+      } catch (err) {
+        embedError = (err as Error).message;
+      }
     }
     return ok({
       success: true,
       id: factId,
-      scope: scope ?? 'user',
+      scope,
       subject, predicate, object,
       confidence: confidence ?? 1.0,
-      message: `Remembered fact #${factId} in scope '${scope ?? 'user'}'. It will surface in future memory_search and grounding calls.`,
+      ...(embedError ? { warning: embedError } : {}),
+      message: `Remembered fact #${factId} in scope '${scope}'. ` +
+        (embedError
+          ? `It is saved, but searches by meaning won't find it: ${embedError}`
+          : scopeNote ?? `It will surface in future memory_search and grounding calls.`),
     });
   }
 );
@@ -620,7 +641,8 @@ server.registerTool(
       source: z.string().describe("Local .md, .markdown or .txt file path, public HTTPS URL, or inline markdown body (auto-detected)."),
       source_type: z.enum(['auto', 'local', 'url', 'inline', 'registry']).optional().default('auto')
         .describe("Override source-type detection. `registry` marks a pack as community-sourced."),
-      scope: z.string().optional().describe("Scope to load under (e.g. 'user', 'project:myapp'). Defaults to pack frontmatter or 'user'."),
+      scope: z.string().optional().describe("Who sees it: 'user' (everywhere), 'project' (only in the current project), 'session' (only this connection), or a named 'project:<name>' / 'session:<id>'. Defaults to pack frontmatter or 'user'."),
+      cwd: z.string().optional().describe("Project folder, for scope 'project'. Defaults to server cwd."),
       name: z.string().optional().describe("Override the pack name (else pulled from frontmatter)."),
       version: z.string().optional().describe("Override the pack version (else pulled from frontmatter or '0.0.0')."),
     },
@@ -631,6 +653,8 @@ server.registerTool(
         source: args.source,
         sourceType: args.source_type,
         scope: args.scope,
+        cwd: args.cwd,
+        connectionId,
         name: args.name,
         version: args.version,
       });
@@ -640,7 +664,11 @@ server.registerTool(
         chunks: result.chunks,
         embedded: result.embedded,
         skipped: result.skipped,
-        message: `Loaded pack '${result.pack.name}@${result.pack.version}' with ${result.chunks} chunks (${result.embedded} embedded, ${result.skipped} not embedded). Chunks will surface in future optimize_prompt calls via semantic retrieval.`,
+        ...(result.embedError ? { warning: result.embedError } : {}),
+        message: `Loaded pack '${result.pack.name}@${result.pack.version}' with ${result.chunks} chunks (${result.embedded} embedded, ${result.skipped} not embedded). ` +
+          (result.embedError
+            ? `Chunks that are not embedded can't be found by memory_search or optimize_prompt. Fix this, then load the pack again: ${result.embedError}`
+            : result.scopeNote ?? `Chunks will surface in future optimize_prompt calls via semantic retrieval.`),
       });
     } catch (err) {
       return fail({ error: `Failed to load pack: ${(err as Error).message}` });
@@ -656,15 +684,21 @@ server.registerTool(
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     outputSchema: PACKS_LIST_OUT,
     inputSchema: {
-      scope: z.string().optional().describe("Filter by scope (e.g. 'user', 'project:myapp'). Omit to list all."),
+      scope: z.string().optional().describe("Filter by scope (e.g. 'user', 'project', 'project:myapp'). Omit to list all."),
+      cwd: z.string().optional().describe("Project folder, for scope 'project'. Defaults to server cwd."),
     },
   },
-  async ({ scope }) => {
+  async ({ scope, cwd }) => {
     const store = getMemoryStore();
     if (!store.isHealthy()) {
       return fail({ error: 'memory store not healthy' });
     }
-    const packs = store.listPacks(scope);
+    let packs;
+    try {
+      packs = store.listPacks(scope === undefined ? undefined : await readScopes(scope, { cwd, connectionId }));
+    } catch (err) {
+      return fail({ error: (err as Error).message });
+    }
     return ok({
       scope: scope ?? null,
       count: packs.length,
@@ -697,7 +731,7 @@ server.registerTool(
     store.removePack(id);
     return ok({
       success: true,
-      message: `Pack ${id} removed (cascade-deleted all its chunks + embeddings).`,
+      message: `Pack ${id} removed (with all its chunks + embeddings).`,
     });
   }
 );
@@ -818,6 +852,7 @@ server.registerTool(
         fileLanguage: args.file_language,
         fileExcerpt: args.file_excerpt,
         sessionId: args.session_id,
+        connectionId,
         userLocale: args.user_locale,
         userPinnedInstructions: args.user_pinned_instructions,
         enrichContext: args.enrich_context,
@@ -1010,6 +1045,7 @@ server.registerTool(
       stretch: args.stretch,
       enrichContext: args.enrich_context,
       sessionId: args.session_id,
+      connectionId,
       filePath: args.file_path,
       fileLanguage: args.file_language,
       fileExcerpt: args.file_excerpt,

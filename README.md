@@ -1218,7 +1218,7 @@ Read the local tracer's log (when `CLARIFYPROMPT_TRACE=local`, the default). One
 
 ### `memory_search`
 
-Read persistent memory. With `query` it runs a semantic search over facts, pack chunks and past optimizations; without it, it lists the stored facts in a `scope` (default `user`), newest first.
+Read persistent memory. With `query` it runs a semantic search over facts and pack chunks, covering what `optimize_prompt` would use: `user` memory plus the current project and session. Pass `scope` to search just one, or `cwd` for another project's folder. Without `query`, it lists the stored facts in a `scope` (default `user`), newest first.
 
 ```json
 { "query": "SOX 404 attestation", "kinds": ["pack_chunk"], "limit": 5 }
@@ -1430,10 +1430,12 @@ Local packs must be `.md`, `.markdown` or `.txt` files, because their contents a
 ### Scopes
 
 - **`user`** — persisted in `$CLARIFYPROMPT_HOME` and available across every project on this machine.
-- **`project`** — persisted, but scoped to the current working tree's identity (project-id derived from `cwd` + git remote when present).
-- **`session`** — scoped to the current MCP session; not retrieved after the server restarts.
+- **`project`** — persisted, and used only in the project you are in: the git repository (by its `origin` remote), or the folder when there is none. The project is taken from `cwd`, or from the folder the server runs in. To name one yourself, use `project:<name>`, where the name is the one in `package.json`, or the folder's name without one.
+- **`session`** — used only on the current MCP connection; not retrieved after the server restarts. `session:<id>` is tied to the `session_id` you pass to `optimize_prompt` instead.
 
-Packs of all three scopes are scored together at retrieval time; the curator decides which chunks survive the token budget.
+The same scopes apply to `memory_remember`. One project's memory is never sent along with another project's prompts. What does apply is scored together, and the curator decides which chunks survive the token budget.
+
+If your MCP client starts the server outside your project, as desktop apps usually do, pass `cwd` with the project's folder.
 
 ### Authoring + contributing
 
@@ -1798,6 +1800,8 @@ Set environment variables in the Inspector's "Environment Variables" section bef
 | `npm run test:packs` | Pack consistency, currency metadata, generated fallback, drift guards |
 | `npm run test:tasks` | Task-profile registry, compact-shape survival, `list_options` tasks, unknown-id errors |
 | `npm run test:surface` | Listed tool set, and replaced tool names returning the same results as the merged ones (no LLM) |
+| `npm run test:embeddings` | A model whose vectors don't match `EMBED_DIMENSION` is reported by load, remember, search and reflection (no LLM) |
+| `npm run test:memory` | Forgotten facts and unloaded packs are gone; projects, sessions and connections never see each other's memory (no LLM) |
 | `npm run test:habits` | Deterministic Phase 5 battery: family resolver, warnings, verifiability, stretch, assumptions-first, context pressure, attack_premise, wire surface (no network/model) |
 | `npm run test:scope` | Prompt hygiene battery: placeholder detector, character budgets, complexity cues, scope overlays, media restraint, cleanup/validation passes, refreshed platform packs (no network/model) |
 | `npm run test:currency` | Report-only currency review: inventory, change detection, pack immutability, gate |

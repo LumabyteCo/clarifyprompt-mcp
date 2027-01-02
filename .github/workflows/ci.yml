@@ -95,6 +95,14 @@ jobs:
         # What tools/list advertises, and that replaced tool names still answer.
         run: npm run test:surface
 
+      - name: Embedding size (deterministic, no LLM)
+        # A model whose vectors don't match EMBED_DIMENSION is reported, not hidden.
+        run: npm run test:embeddings
+
+      - name: Memory scopes (deterministic, no LLM)
+        # Forgotten means gone; projects and sessions never see each other's memory.
+        run: npm run test:memory
+
   # ---------------------------------------------------------------------------
   # Secret-scanning sweep. Catches accidental commits of real keys.
   # ---------------------------------------------------------------------------

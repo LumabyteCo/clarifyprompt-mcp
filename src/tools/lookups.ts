@@ -13,6 +13,7 @@ import { listTaskProfiles } from "../engine/optimization/tasks.js";
 import { getTraceWriter } from "../engine/trace/writer.js";
 import type { TraceEntry } from "../engine/trace/types.js";
 import { getMemoryStore } from "../engine/memory/store.js";
+import { readScopes, visibleScopes, type ScopeContext } from "../engine/memory/scopes.js";
 import { CATEGORY_ENUM, LOOSE, ok, okList, fail, type Payload } from "./shared.js";
 
 /** Replaced in favor of the merged tools. Callable, not listed. Remove in the next major. */
@@ -235,7 +236,11 @@ async function explainCuration(id: string | undefined, lookbackDays: number) {
 
 // --- Memory reads --------------------------------------------------------------
 
-async function searchMemory(query: string, kinds: MemoryKind[] = ['fact', 'pack_chunk'], limit = 5) {
+/** Without `scope`, searches exactly what optimize_prompt would use in this project. */
+async function searchMemory(
+  query: string, kinds: MemoryKind[] = ['fact', 'pack_chunk'], limit = 5,
+  scope: string | undefined, ctx: ScopeContext,
+) {
   const store = getMemoryStore();
   if (!store.isHealthy()) {
     return fail({ error: 'memory store not healthy (sqlite-vec may have failed to load)' });
@@ -244,9 +249,14 @@ async function searchMemory(query: string, kinds: MemoryKind[] = ['fact', 'pack_
     return fail({ error: 'vector search unavailable (sqlite-vec not loaded)' });
   }
   const results = [];
-  for (const k of kinds) {
-    const hits = await store.searchByVector(k, query, limit);
-    results.push(...hits);
+  try {
+    const scopes = scope === undefined ? await visibleScopes(ctx) : await readScopes(scope, ctx);
+    for (const k of kinds) {
+      const hits = await store.searchByVector(k, query, scopes, limit);
+      results.push(...hits);
+    }
+  } catch (err) {
+    return fail({ error: `memory search failed: ${(err as Error).message}` });
   }
   results.sort((a, b) => b.similarity - a.similarity);
   return ok({
@@ -256,12 +266,17 @@ async function searchMemory(query: string, kinds: MemoryKind[] = ['fact', 'pack_
   });
 }
 
-function listFacts(scope = 'user', predicate?: string, limit = 50) {
+async function listFacts(scope = 'user', predicate: string | undefined, limit = 50, ctx: ScopeContext) {
   const store = getMemoryStore();
   if (!store.isHealthy()) {
     return fail({ error: 'memory store not healthy' });
   }
-  const facts = store.listLiveFacts(scope, predicate, limit);
+  let facts;
+  try {
+    facts = store.listLiveFacts(await readScopes(scope, ctx), predicate, limit);
+  } catch (err) {
+    return fail({ error: (err as Error).message });
+  }
   return ok({
     scope,
     predicate: predicate ?? null,
@@ -284,7 +299,7 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: 
 /** Semantic search calls the embedding endpoint. */
 const READ_ONLY_OPEN_WORLD = { ...READ_ONLY, openWorldHint: true };
 
-export function registerLookupTools(server: McpServer): void {
+export function registerLookupTools(server: McpServer, connectionId: string): void {
   server.registerTool(
     "list_options",
     {
@@ -348,34 +363,36 @@ export function registerLookupTools(server: McpServer): void {
     "memory_search",
     {
       title: "Search or list persistent memory",
-      description: "Read persistent memory. With `query`, runs a semantic search over facts, knowledge-pack chunks and past optimizations, ranked by similarity, to see what would be retrieved for a prompt. Without `query`, lists the stored facts in a `scope`, newest first; use that to find a fact id for memory_forget.",
+      description: "Read persistent memory. With `query`, runs a semantic search over facts and knowledge-pack chunks, ranked by similarity, to see what would be retrieved for a prompt in the current project. Without `query`, lists the stored facts in a `scope`, newest first; use that to find a fact id for memory_forget.",
       annotations: READ_ONLY_OPEN_WORLD,
       outputSchema: MEMORY_READ_OUT,
       inputSchema: {
         query: z.string().optional().describe("What to search for: the user's intent or a paraphrase of a future prompt. Omit to list stored facts."),
         kinds: MEMORY_KINDS.optional().describe("Search only: memory kinds to search. Default: facts and pack chunks."),
-        scope: z.string().optional().describe("Listing only: memory scope. Default 'user'. Examples: 'user', 'project:myapp', 'session:abc'."),
+        scope: z.string().optional().describe("One scope: 'user', 'project', 'session', 'project:<name>' or 'session:<id>'. Default: search covers 'user' plus the current project and session; listing covers 'user'."),
+        cwd: z.string().optional().describe("Project folder. Defaults to server cwd."),
         predicate: z.string().optional().describe("Listing only: filter facts by predicate, e.g. 'prefers'."),
         limit: z.number().int().positive().max(100).optional().describe("Max results. Search: default 5, capped at 25. Listing: default 50."),
       },
     },
-    async ({ query, kinds, scope, predicate, limit }) => {
+    async ({ query, kinds, scope, cwd, predicate, limit }) => {
+      const ctx = { cwd, connectionId };
       if (query?.trim()) {
-        if (scope !== undefined || predicate !== undefined) {
-          return fail({ error: "`scope` and `predicate` only apply when listing facts. Omit `query` to list, or drop them to search." });
+        if (predicate !== undefined) {
+          return fail({ error: "`predicate` only applies when listing facts. Omit `query` to list, or drop it to search." });
         }
-        return searchMemory(query, kinds, Math.min(limit ?? 5, 25));
+        return searchMemory(query, kinds, Math.min(limit ?? 5, 25), scope, ctx);
       }
       if (kinds !== undefined) return fail({ error: "`kinds` only applies to a search. Pass `query`." });
-      return listFacts(scope, predicate, limit);
+      return listFacts(scope, predicate, limit, ctx);
     },
   );
 
-  registerDeprecatedAliases(server);
+  registerDeprecatedAliases(server, connectionId);
 }
 
 /** The replaced tools, with their original schemas. Hidden from `tools/list`. */
-function registerDeprecatedAliases(server: McpServer): void {
+function registerDeprecatedAliases(server: McpServer, connectionId: string): void {
   server.registerTool(
     "list_categories",
     { description: "Deprecated: use list_options.", annotations: READ_ONLY, outputSchema: CATEGORIES_OUT, inputSchema: {} },
@@ -445,6 +462,6 @@ function registerDeprecatedAliases(server: McpServer): void {
         limit: z.number().int().positive().max(100).optional().default(50),
       },
     },
-    async ({ scope, predicate, limit }) => listFacts(scope, predicate, limit),
+    async ({ scope, predicate, limit }) => listFacts(scope, predicate, limit, { connectionId }),
   );
 }

@@ -174,7 +174,9 @@ try {
   await same('scope filter', ['memory_list_facts', { scope: 'project:x' }], ['memory_search', { scope: 'project:x' }]);
   const hits = await call('memory_search', { query: 'indentation', limit: 1 });
   check(!hits.isError && body(hits).count === 1 && body(hits).results.length === 1, 'memory_search(query) runs a semantic search', hits.content[0].text.slice(0, 200));
-  await rejects('query with scope is refused', 'memory_search', { query: 'x', scope: 'user' }, /only apply when listing/);
+  const elsewhere = await call('memory_search', { query: 'indentation', scope: 'project:x' });
+  check(!elsewhere.isError && body(elsewhere).count === 0, 'a search can be limited to one scope', elsewhere.content[0].text.slice(0, 200));
+  await rejects('query with predicate is refused', 'memory_search', { query: 'x', predicate: 'prefers' }, /only applies when listing/);
   await rejects('kinds without query is refused', 'memory_search', { kinds: ['fact'] }, /only applies to a search/);
 } catch (err) {
   failures++;

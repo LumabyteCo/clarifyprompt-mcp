@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 import { getDb, hasVectorSupport } from './db.js';
-import { getEmbedder, vecToJson, type Embedder } from './embeddings.js';
+import { assertDimension, getEmbedder, vecToJson, type Embedder } from './embeddings.js';
 import type {
   Fact,
   FactInsert,
@@ -158,22 +158,26 @@ export class MemoryStore {
    * existed and was still live). Returns false when the id doesn't
    * exist OR the fact was already invalidated. Lets MCP tool handlers
    * report a clean "not found" without an extra read.
+   *
+   * The fact's vector goes too: the row is the history, the vector is only the
+   * search entry.
    */
   invalidateFact(id: number, supersededBy?: number, atMs?: number): boolean {
     const ts = atMs ?? Date.now();
     const result = this.db.prepare(
       `UPDATE facts SET invalidated_at = ?, invalidated_by = ? WHERE id = ? AND invalidated_at IS NULL`,
     ).run(ts, supersededBy ?? null, id);
-    return result.changes > 0;
+    if (result.changes === 0) return false;
+    this.deleteVectors('fact', [id]);
+    return true;
   }
 
-  listLiveFacts(scope: MemoryScope, predicate?: string, limit = 100): Fact[] {
-    const q = predicate
-      ? `SELECT * FROM facts WHERE scope = ? AND predicate = ? AND invalidated_at IS NULL ORDER BY observed_at DESC LIMIT ?`
-      : `SELECT * FROM facts WHERE scope = ? AND invalidated_at IS NULL ORDER BY observed_at DESC LIMIT ?`;
-    const rows: any[] = predicate
-      ? this.db.prepare(q).all(scope, predicate, limit)
-      : this.db.prepare(q).all(scope, limit);
+  listLiveFacts(scope: MemoryScope | MemoryScope[], predicate?: string, limit = 100): Fact[] {
+    const scopes = [scope].flat();
+    const rows: any[] = this.db.prepare(
+      `SELECT * FROM facts WHERE scope IN (${marks(scopes)}) ${predicate ? 'AND predicate = ?' : ''}
+       AND invalidated_at IS NULL ORDER BY observed_at DESC LIMIT ?`,
+    ).all(...scopes, ...(predicate ? [predicate] : []), limit);
     return rows.map(rowToFact);
   }
 
@@ -208,7 +212,7 @@ export class MemoryStore {
   ): Promise<void> {
     if (!this.vectors || !text.trim()) return;
     const vec = await this.embedder.embed(text);
-    if (vec.length !== this.embedder.dimension) return;
+    assertDimension(this.embedder, vec);
     // sqlite-vec's rowid is an opaque INTEGER; we use a synthetic key that
     // encodes kind + sourceId lookup via separate indexes in the normal tables.
     // CAST + BigInt so sqlite-vec sees an INTEGER, not a REAL. better-sqlite3
@@ -220,26 +224,55 @@ export class MemoryStore {
   }
 
   /**
-   * Semantic search across a single kind. Returns MemoryMatch rows joined
-   * to the source content. Low-level; Pass 3 builds higher-level retrieval
-   * (dual local/global + temporal filter) on top.
+   * Remove search entries, in every vector table: a changed EMBED_DIMENSION
+   * leaves older ones behind. Best effort, because searchByVector already
+   * ignores entries whose source is gone.
+   */
+  private deleteVectors(kind: MemoryMatch['kind'], sourceIds: number[]): void {
+    if (!this.vectors || sourceIds.length === 0) return;
+    try {
+      const tables = this.db.prepare(
+        `SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'embeddings_%' AND sql LIKE 'CREATE VIRTUAL TABLE%'`,
+      ).all() as Array<{ name: string }>;
+      for (const { name } of tables) {
+        this.db.prepare(
+          `DELETE FROM ${name} WHERE kind = ? AND source_id IN (SELECT value FROM json_each(?))`,
+        ).run(kind, JSON.stringify(sourceIds));
+      }
+    } catch (err) {
+      process.stderr.write(`[clarifyprompt] could not delete ${kind} vectors: ${(err as Error).message}\n`);
+    }
+  }
+
+  /**
+   * Semantic search across a single kind, limited to `scopes` and to sources
+   * that still exist (no forgotten facts, no unloaded packs). The limits apply
+   * inside the nearest-neighbour search, so hidden entries can't use up `limit`.
    */
   async searchByVector(
     kind: 'fact' | 'outcome' | 'pack_chunk' | 'optimization',
     query: string,
+    scopes: MemoryScope[],
     limit = 5,
   ): Promise<MemoryMatch[]> {
-    if (!this.vectors || !query.trim()) return [];
+    if (!this.vectors || !query.trim() || scopes.length === 0) return [];
     const qVec = await this.embedder.embed(query);
-    if (qVec.length !== this.embedder.dimension) return [];
+    assertDimension(this.embedder, qVec);
 
-    // LIMIT must be an integer too — use k= in the MATCH constraint, which
-    // sqlite-vec understands for KNN queries, OR plain LIMIT with an int.
+    // Optimizations are keyed by a hash, so they can't be joined or returned.
+    if (kind === 'optimization') return [];
+    const searchable = {
+      fact: `SELECT id FROM facts WHERE invalidated_at IS NULL AND scope IN (${marks(scopes)})`,
+      pack_chunk: `SELECT c.id FROM pack_chunks c JOIN packs p ON p.id = c.pack_id WHERE p.scope IN (${marks(scopes)})`,
+      outcome: `SELECT id FROM outcomes WHERE 'session:' || session_id IN (${marks(scopes)})`,
+    }[kind];
+
+    // k must be bound as an integer (BigInt); better-sqlite3 binds numbers as REAL.
     const rows: any[] = this.db.prepare(`
       SELECT source_id, distance FROM ${this.vecTable}
-      WHERE kind = ? AND vec MATCH vec_f32(?)
-      ORDER BY distance LIMIT ?
-    `).all(kind, vecToJson(qVec), BigInt(limit));
+      WHERE kind = ? AND vec MATCH vec_f32(?) AND k = ? AND source_id IN (${searchable})
+      ORDER BY distance
+    `).all(kind, vecToJson(qVec), BigInt(limit), ...scopes);
 
     return rows.map(r => this.hydrateMatch(kind, Number(r.source_id), r.distance)).filter(Boolean) as MemoryMatch[];
   }
@@ -303,20 +336,26 @@ export class MemoryStore {
     return Number(result.lastInsertRowid);
   }
 
-  listPacks(scope?: MemoryScope): Pack[] {
-    const rows: any[] = scope
-      ? this.db.prepare('SELECT * FROM packs WHERE scope = ? ORDER BY loaded_at DESC').all(scope)
+  listPacks(scope?: MemoryScope | MemoryScope[]): Pack[] {
+    const scopes = scope === undefined ? [] : [scope].flat();
+    const rows: any[] = scopes.length
+      ? this.db.prepare(`SELECT * FROM packs WHERE scope IN (${marks(scopes)}) ORDER BY loaded_at DESC`).all(...scopes)
       : this.db.prepare('SELECT * FROM packs ORDER BY loaded_at DESC').all();
     return rows.map(rowToPack);
   }
 
   removePack(id: number): void {
+    const chunks = this.db.prepare('SELECT id FROM pack_chunks WHERE pack_id = ?').all(id) as Array<{ id: number }>;
+    this.deleteVectors('pack_chunk', chunks.map(c => c.id));
     // pack_chunks has ON DELETE CASCADE
     this.db.prepare('DELETE FROM packs WHERE id = ?').run(id);
   }
 }
 
 // ---------------- helpers ----------------
+
+/** One SQL placeholder per value, for IN (...). */
+const marks = (values: unknown[]): string => values.map(() => '?').join(', ');
 
 function rowToFact(r: any): Fact {
   return {

@@ -101,6 +101,8 @@ export interface ComposeInputs {
   stretch?: boolean;
   enrichContext?: boolean;
   sessionId?: string;
+  /** The client connection, for memories saved with scope `session`. */
+  connectionId?: string;
   filePath?: string;
   fileLanguage?: string;
   fileExcerpt?: string;
@@ -277,6 +279,7 @@ export async function composePrompt(inputs: ComposeInputs): Promise<ComposeResul
         fileLanguage: inputs.fileLanguage,
         fileExcerpt: inputs.fileExcerpt,
         sessionId: inputs.sessionId,
+        connectionId: inputs.connectionId,
         userLocale: inputs.userLocale,
         userPinnedInstructions: inputs.userPinnedInstructions,
         enrichContext: inputs.enrichContext,
@@ -300,6 +303,7 @@ export async function composePrompt(inputs: ComposeInputs): Promise<ComposeResul
         stretch: inputs.stretch,
         enrichContext: inputs.enrichContext,
         sessionId: inputs.sessionId,
+        connectionId: inputs.connectionId,
         filePath: inputs.filePath,
         fileLanguage: inputs.fileLanguage,
         fileExcerpt: inputs.fileExcerpt,

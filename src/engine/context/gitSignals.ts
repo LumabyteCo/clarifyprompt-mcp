@@ -30,7 +30,7 @@ export interface GitSignal {
 const COMMIT_LIMIT = 5;
 const GIT_TIMEOUT_MS = 1500;
 
-function tryGit(cwd: string, args: string[]): string | undefined {
+export function tryGit(cwd: string, args: string[]): string | undefined {
   try {
     return execFileSync('git', args, {
       cwd,
@@ -48,7 +48,7 @@ function tryGit(cwd: string, args: string[]): string | undefined {
  * root, or undefined if none found within reasonable depth (avoids
  * scanning all the way to /).
  */
-function findRepoRoot(start: string): string | undefined {
+export function findRepoRoot(start: string): string | undefined {
   let dir = start;
   for (let i = 0; i < 16; i++) {
     if (fs.existsSync(path.join(dir, '.git'))) return dir;

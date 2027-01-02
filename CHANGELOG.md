@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Fixed
+
+- **`memory_forget` really forgets.** A forgotten fact was no longer listed, but `memory_search` still found it and it was still sent to the model. This includes facts forgotten before this update. Facts removed after a rejected result are gone as well.
+- **Projects and sessions are kept apart.** Facts and packs saved for one project or session could be used in any other. `optimize_prompt`, `ground_prompt`, `compose_prompt` and `memory_search` now use only `user` memory plus the current project and session.
+- **Plain `project` and `session` scopes work as documented.** They were stored as literal words, tied to nothing. They now mean the project in `cwd` (or the server's folder) and the current connection.
+- Unloading or reloading a pack deletes its old search entries.
+- **A wrong `EMBED_DIMENSION` is reported instead of hidden.** When the embedding model's vector size did not match the setting, `load_knowledge_pack` and `memory_remember` reported success and `memory_search` found nothing. They now name the value to set. The same goes for other embedding failures, such as an endpoint that is down: loading and remembering still save, and say what can't be searched. After fixing the setting, load your packs again.
+- Reflection keeps every extracted fact when an embedding call fails, instead of stopping at the first one.
+
+### Added
+
+- `cwd` on `memory_remember`, `load_knowledge_pack`, `list_packs` and `memory_search`, to say which project you mean.
+- `memory_search` accepts `scope` together with `query`.
+
+### Upgrading
+
+- Memory saved as `project:<name>` is used only when `<name>` matches the project's `package.json` name, or its folder name without one. Save it again with scope `project` if it doesn't.
+- Packs and facts saved earlier with plain `project` or `session` don't say which one they belong to, so they are no longer used. Load or save them again. `list_packs` still shows the packs.
+- Facts learned through `save_outcome` are used only in the same `session_id`. Use `memory_remember` for anything that should last.
+- A scope other than `user`, `project`, `project:<name>`, `session` or `session:<id>` is refused.
+
 ## [1.21.0] — 2026-12-30
 
 **Tighter limits on what a tool call can load.** Files must be Markdown or text, and pack URLs must be public, on every transport.

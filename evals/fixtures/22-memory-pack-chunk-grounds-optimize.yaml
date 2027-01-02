@@ -1,6 +1,10 @@
 name: memory-pack-chunk-grounds-optimize
 description: 'After loading a topical knowledge pack inline, a related optimize_prompt call should retrieve the pack chunk via vector search and surface it in grounding.sources as `memory:pack_chunk:N`. Proves the full memory pipeline is wired: pack → embedding → store → retrieval → curator → grounding.'
 tags: [memory, knowledge-packs, retrieval, regression]
+# The pack belongs to this project, so the optimize call must run inside it.
+requires_workspace:
+  'package.json': |
+    { "name": "eval-test" }
 setup:
   - tool: load_knowledge_pack
     args:

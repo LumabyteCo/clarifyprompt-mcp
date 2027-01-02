@@ -38,8 +38,8 @@ Packs get chunked at H2 boundaries, embedded, and made available for semantic re
 
 **Scopes:**
 - `user` — persists across all projects on this machine.
-- `project` — persists only in the current working tree.
-- `session` — in-memory, gone when the MCP server restarts.
+- `project` — persists, and is used only in the current project (its git repository, or its folder). Pass `cwd` if the server runs elsewhere.
+- `session` — used only on the current connection, gone when the MCP server restarts.
 
 ## Built-in starter packs
 

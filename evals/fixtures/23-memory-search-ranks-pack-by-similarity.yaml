@@ -38,6 +38,7 @@ input:
   tool: memory_search
   query: 'what are the SOX 404 attestation requirements?'
   kinds: [pack_chunk]
+  scope: project:eval-search
   limit: 5
 expected:
   count_min: 1

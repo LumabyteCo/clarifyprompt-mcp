@@ -107,6 +107,20 @@ export class EmbedderError extends Error {
   }
 }
 
+/**
+ * Throw when the model's vector size is not the configured one. Such a vector
+ * can't be stored or searched, and dropping it silently would report success
+ * for something that can never be found.
+ */
+export function assertDimension(embedder: Embedder, vec: Float32Array): void {
+  if (vec.length === embedder.dimension) return;
+  throw new EmbedderError(
+    `Embedding model '${embedder.modelName}' returns ${vec.length} dimensions, but EMBED_DIMENSION is ` +
+    `${embedder.dimension}. Set EMBED_DIMENSION=${vec.length} and restart the server.`,
+    500,
+  );
+}
+
 /** Serialize a Float32Array for sqlite-vec's vec_f32() SQL function. */
 export function vecToJson(v: Float32Array): string {
   return JSON.stringify(Array.from(v));
